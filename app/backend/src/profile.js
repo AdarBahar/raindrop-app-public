@@ -67,6 +67,12 @@ export function budgetUsed(entries) {
   return block ? JSON.stringify(block).length : 0;
 }
 
+// The profile for a suggestion request or a suggest job, or null when PROFILE_IN_PROMPT is off.
+// Off: the request is the same as before PR 5 (docs/profile-plan.md, section 9, the blind check).
+export async function promptProfile(svc, userId) {
+  return config.profileInPrompt ? contextFor(svc, userId) : null;
+}
+
 // The profile as one suggestion request or one suggest job uses it. Read it one time, at the start.
 // block: the JSON for the prompt, or null when no entry is active. byKey: prompt key to active entry.
 // reserved: the tags of all entries, active or not, in lower case. Null when the user has no entry.

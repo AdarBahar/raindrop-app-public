@@ -4,7 +4,7 @@ import { folderOptions, loadAll, promptItem, tagVocab } from './bookmarks.js';
 import { fail, finishJob } from './bulk-jobs.js';
 import { stateOf } from './bulk-state.js';
 import { checkTags } from './limits.js';
-import { contextFor } from './profile.js';
+import { promptProfile } from './profile.js';
 import { cleanTags, titleOf } from './util.js';
 
 // Ask the model for a folder and tags, a few bookmarks at a time. Nothing is saved.
@@ -12,7 +12,7 @@ import { cleanTags, titleOf } from './util.js';
 export async function runSuggest(svc, userId, job, ids, ask) {
   const c = await loadAll(svc, userId);
   // The profile of the user, read one time. A later edit of the profile does not change this job or its review.
-  const profile = await contextFor(svc, userId);
+  const profile = await promptProfile(svc, userId);
   // The state each bookmark had when the suggestions were made. Apply compares Raindrop with this, not
   // with the cache, which can refresh while the review is open and then contain the external change too.
   const wanted = new Set(ids);

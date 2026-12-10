@@ -778,11 +778,12 @@ The user describes projects and interests here. The plan is `docs/profile-plan.m
 - Text under the heading: "Describe your projects and interests here. The app gives the active entries to the language model, so that a suggestion can link a bookmark to one of your projects. A suggested tag from an entry is added only after you select it."
 - A list of five facts about the data:
   1. "The profile is stored in the database of this app."
-  2. "The app sends the active entries to the language model with each suggestion request: the text about you, and the name, description and tag of each entry. An entry that is not active is not sent."
+  2. "The app sends the active entries to the language model with each suggestion request: the text about you, and the name, description and tag of each entry. An entry that is not active is not sent. The request goes through OpenRouter to the company that runs the model." The suggest panel and the title of the suggest button name OpenRouter too. These texts name the default chat endpoint. An operator who sets a different `API_Endpoint` must change them.
   3. "A tag from the profile that you then apply to a bookmark becomes a normal tag in Raindrop. For a confidential project, use a tag that does not show its name."
   4. ""Logout from Raindrop account" keeps the profile. "Delete my data" removes it."
   5. "Do not write passwords or other secrets here."
 - When the profile goes to the model (plan PR 5), the text under the heading and fact 2 must change in the same change.
+- While `PROFILE_IN_PROMPT` is off (the default, plan section 10), the app sends no entries, but the text under the heading and fact 2 stay as they are. They say what happens when the setting is on, so they do not hide a risk. Change them if the setting stays off for a long time.
 - Budget line: "The active entries use <n> of 8,000 characters. This total is the limit for active entries." A thin bar under it shows the used part.
 - Button "Close" at the bottom. Escape also closes the view.
 - While the profile loads, "+ Add an entry" and "Save the text" are disabled. A failed load shows "Error: Load failed: <reason> Close this view and open it again."

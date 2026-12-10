@@ -172,7 +172,7 @@ function card(b, n) {
     // A redrawn card keeps the disabled state of a pending suggestion. Otherwise a click could start a second one.
     const pending = suggesting.has(b.id);
     const suggest = b.is_new || b.needs
-      ? `<button class="btn sm" data-act="suggest" data-id="${b.id}" ${pending ? 'disabled' : ''} title="Sends the title, link, note, excerpt, current folder and tags of this bookmark, your folder names, your known tags and the active entries of My context to the language model">${pending ? 'Asking the model...' : 'Suggest folder and tags'}</button>`
+      ? `<button class="btn sm" data-act="suggest" data-id="${b.id}" ${pending ? 'disabled' : ''} title="Sends the title, link, note, excerpt, current folder and tags of this bookmark, your folder names, your known tags and the active entries of My context to the language model, through OpenRouter">${pending ? 'Asking the model...' : 'Suggest folder and tags'}</button>`
       : '';
     action = `<div class="actions"><button class="btn sm" data-act="edit" data-id="${b.id}" ${pending ? 'disabled' : ''}>Edit</button>${suggest}</div>`;
   }

@@ -105,7 +105,7 @@ describe('store: delete and prune', { skip: SKIP_REASON }, () => {
 describe('suggestions say what is sent', () => {
   test('the suggest dialog and the suggest button name the data that leaves the app', () => {
     assert.match(html, /<p class="muted" id="suggestNotice">Suggesting sends the title, link, note and excerpt/);
-    assert.match(js, /title="Sends the title, link, note, excerpt, current folder and tags of this bookmark, your folder names, your known tags and the active entries of My context to the language model"/);
+    assert.match(js, /title="Sends the title, link, note, excerpt, current folder and tags of this bookmark, your folder names, your known tags and the active entries of My context to the language model, through OpenRouter"/);
   });
 });
 

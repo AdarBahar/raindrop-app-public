@@ -8,7 +8,7 @@ import { groupHash } from './dupes.js';
 import { checkFolderName, checkTags } from './limits.js';
 import { findItem, loadAll, userCache } from './library.js';
 import { duplicatesOf, folderOptions, labelFor, tagVocab } from './listing.js';
-import { contextFor } from './profile.js';
+import { promptProfile } from './profile.js';
 
 // The bookmarks of each user. The modules:
 //  - library.js: the load of the bookmarks and folders, the cache, and the account.
@@ -113,7 +113,7 @@ export async function suggest(svc, userId, rid, ask = classifyV2) {
   const options = folderOptions(c);
   const labels = options.map((o) => o.label);
   if (new Set(labels).size !== labels.length) throw new Error('folder labels are not unique');
-  const profile = await contextFor(svc, userId);
+  const profile = await promptProfile(svc, userId);
   const entry = (await ask([promptItem(item, c)], labels, tagVocab(c), { who: userId, profile })).get(rid);
   // The user sees this text. It says what the model did, not how the request failed.
   if (!entry) throw new RequestError(502, 'The model returned no suggestion.');

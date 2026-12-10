@@ -7,7 +7,16 @@ import assert from 'node:assert/strict';
 import { suggest } from '../src/bookmarks.js';
 import { getJob, startJob } from '../src/bulk.js';
 import { buildMessagesV2, maxTokensV2, parseRepliesV2 } from '../src/llm.js';
+import { config } from '../src/config.js';
 import { contextFor } from '../src/profile.js';
+
+// This file tests the profile in the prompt, so it turns PROFILE_IN_PROMPT on. Each test file runs in its own
+// process, so this does not change the other files. The tests of the "off" state turn it off for their run.
+config.profileInPrompt = true;
+const withSwitchOff = async (fn) => {
+  config.profileInPrompt = false;
+  try { return await fn(); } finally { config.profileInPrompt = true; }
+};
 
 const folders = ['AI', 'Business'];
 const vocab = ['saas', 'proj:raindrop', 'llm'];
@@ -224,6 +233,27 @@ test('bulk path: the row has profile_tags, apart from the selected tags, inside 
   assert.equal(rows.get(3).status, 'ready');
 });
 
+test('PROFILE_IN_PROMPT is off by default', async () => {
+  const { config: fresh } = await import(`../src/config.js?fresh=${Date.now()}`);
+  assert.equal(fresh.profileInPrompt, process.env.PROFILE_IN_PROMPT === 'on');
+});
+
+test('switch off, single path: the request has no profile and the answer has no profile tags', async () => {
+  const svc = service([item(1, -1, [])], { [USER]: ENTRIES });
+  const { ask, calls } = fakeModel({ tags: { existing: ['proj:raindrop'], new: [] }, context: ['p17'] });
+  const d = await withSwitchOff(() => suggest(svc, USER, 1, ask));
+  assert.equal(calls[0].opts.profile, null);
+  assert.deepEqual(d.profileTags, []);
+});
+
+test('switch off, bulk path: the request has no profile and the rows have no profile tags', async () => {
+  const svc = service([item(1, 10, [])], { [USER]: ENTRIES });
+  const { ask, calls } = fakeModel({ tags: { existing: ['proj:raindrop'], new: [] }, context: ['p17'] });
+  const job = await withSwitchOff(async () => finished(svc, USER, await startJob(svc, USER, { action: 'suggest', ids: [1] }, undefined, ask)));
+  assert.equal(calls[0].opts.profile, null);
+  assert.deepEqual(job.suggestions[0].profile_tags, []);
+});
+
 test('bulk path: the profile is read one time, so an edit during the job does not change the names in the review', async () => {
   const profiles = { [USER]: ENTRIES };
   const svc = service([item(1, 10, []), item(2, 10, [])], profiles);
@@ -296,6 +326,6 @@ test('the editor: a profile tag has a box that is not checked until the tag is i
 
 test('the page says that the active entries go to the model', () => {
   const html = front('index.html');
-  assert.match(html, /your known tags and the active entries of "My context" to the language model this app uses\./);
-  assert.match(front('list.js'), /your known tags and the active entries of My context to the language model"/);
+  assert.match(html, /your known tags and the active entries of "My context" to the language model this app uses\. The request goes through OpenRouter to the company that runs the model\./);
+  assert.match(front('list.js'), /your known tags and the active entries of My context to the language model, through OpenRouter"/);
 });

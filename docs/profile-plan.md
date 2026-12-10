@@ -1,6 +1,6 @@
 # Plan: a user profile for smarter suggestions
 
-Status: decision P1 (the schema) is approved. PR 1 (the backend) is merged ([#139](https://github.com/AdarBahar/raindrop-app/pull/139)). PR 2 (the view) is merged ([#140](https://github.com/AdarBahar/raindrop-app/pull/140)). PR 3 (the protection of sorted bookmarks) is merged ([#141](https://github.com/AdarBahar/raindrop-app/pull/141)). PR 4 (the single-bookmark path on the v2 prompt) is merged ([#142](https://github.com/AdarBahar/raindrop-app/pull/142)). Its gate of section 9 passed, and the owner approved decision P6 on 2026-11-19. PR 5 (the profile in the prompt) is built on the branch `feat/profile-prompt`. Its gate of section 9 failed in the first run on 2026-11-19. The reply check changed after that run. A second run is recorded in section 9. It gave 4 wrong matches by a shared name, and the rule of section 7.1, item 2, was added on 2026-11-20 after it. The next run is the third run. PR 6 is not started. Date: 2026-11-18. Update 2026-12-10: the gate of PR 5 passed with the model `qwen/qwen4-35b-a3b` after a review of the disputed labels (section 9, "Gate runs of 2026-12-10"). The result is not from a blind run. Decision P3 (privacy) is still open.
+Status: decision P1 (the schema) is approved. PR 1 (the backend) is merged ([#139](https://github.com/AdarBahar/raindrop-app/pull/139)). PR 2 (the view) is merged ([#140](https://github.com/AdarBahar/raindrop-app/pull/140)). PR 3 (the protection of sorted bookmarks) is merged ([#141](https://github.com/AdarBahar/raindrop-app/pull/141)). PR 4 (the single-bookmark path on the v2 prompt) is merged ([#142](https://github.com/AdarBahar/raindrop-app/pull/142)). Its gate of section 9 passed, and the owner approved decision P6 on 2026-11-19. PR 5 (the profile in the prompt) is built on the branch `feat/profile-prompt`. Its gate of section 9 failed in the first run on 2026-11-19. The reply check changed after that run. A second run is recorded in section 9. It gave 4 wrong matches by a shared name, and the rule of section 7.1, item 2, was added on 2026-11-20 after it. The next run is the third run. PR 6 is not started. Date: 2026-11-18. Update 2026-12-10: PR 5 is merged (#144) and deployed. The gate of PR 5 passed with the model `qwen/qwen4-35b-a3b` after a review of the disputed labels, but it failed the blind check on a new set of 100 bookmarks (precision 63%, recall 46%; section 9). For this reason, the setting `PROFILE_IN_PROMPT` (#207, section 10) is off by default, and production sends no profile to the model. Decision P3 (privacy) is approved, and its texts are deployed (#205). Next: better descriptions of the weak entries, then a new blind check with a new set.
 The plan had three reviews. The review documents are not kept in the repository. Sections 13 to 15 record each finding and its answer.
 Revision 2 added the changes from the first review. Version 1 improves tags only.
 Revision 3 adds the changes from the second review: the ID contract, tag ownership, the protection of sorted bookmarks before the model change, a stronger release gate, the adapter for the single-bookmark path, and two disclosures. Sections 13 and 14 give the answer to each finding.
@@ -304,6 +304,30 @@ The limits of decision P7 do not change. But the set and the check changed after
 
 The pass is not proof of a blind measurement. Only the disputed cases were reviewed, and the decisions were proposed after the answers of the model were seen, so the review moves the labels toward the model. The cases where the model and the label agreed were not checked again. A blind check needs a new labelled set, labelled before a run.
 
+**The blind check.** The steps, in this order. No step after step 3 may change a label.
+
+1. Make the set: `node scripts/suggest-sample.mjs --from data/suggest-eval.json --out data/suggest-blind.json` (in `app/backend`, with `RAINDROP_TEST_TOKEN` in `.env`). The script reads the library from Raindrop and writes nothing to it. It leaves out each bookmark of the old set, picks 100 at random with a fixed seed in proportion to the folder sizes (at least one from each folder), copies the profile and the gate of the old set, and leaves the labels empty. It never writes over a file.
+2. Label each bookmark with `node scripts/suggest-label.mjs data/suggest-blind.json`, against the entry descriptions and the rule of section 7.1, item 2. Nobody looks at an answer of the model for these bookmarks before step 4.
+3. Freeze the labels: record `shasum -a 256 data/suggest-blind.json` in this section.
+4. Run once: `node scripts/suggest-eval.mjs data/suggest-blind.json`. Check that the checksum did not change, and record the result here, pass or fail. The limits of decision P7 do not change.
+
+**Result of the blind check, 2026-12-10: the gate of PR 5 failed.**
+
+- The set: 100 bookmarks of 881, seed 20261210, all of them in a folder (none in Unsorted). The owner labelled the folder of all 100 and the entries of each bookmark: 33 bookmarks have one or more entries (37 in total), and 67 have "No entry fits".
+- The frozen checksum (SHA-256) of `data/suggest-blind.json`: `9bd63079546dec2e2193b7139214c004214aca8c6c3e7829d50d1ab2e40158d4`. It was the same after the run.
+- The model: `qwen/qwen4-35b-a3b` on OpenRouter, with PR #200 and PR #202.
+
+| Run | Precision | Recall | Predicted | No usable answer | Gate |
+|-----|-----------|--------|-----------|------------------|------|
+| Blind set, 100 bookmarks | 63% (17 of 27) | 46% (17 of 37) | 27 | 1 | **failed** |
+
+- The 10 wrong tags: `politics` 5, `philosophy` 2, `claude-tooling` 2, `product` 1. The model gives `politics` to Hebrew opinion and culture texts, and `claude-tooling` to any repository for agent skills.
+- The 20 missed tags: `product` 7, `philosophy` 6, `photo-library` 3, `politics` 2, `drums-music` 1, `web` 1.
+- The pass of the reviewed set (94% and 82%) does not hold on new bookmarks. The precision on the blind set is lower than the precision on the old set before the review (88%). The recall is the same (46%).
+- The folder (v2 path): the raw suggestion of the model is the labelled folder for 64 of 100. The editor shows the labelled folder for 56 of 100, because the editor keeps the current folder of a sorted bookmark (section 8.1), and the owner labelled a different folder for 44 of the 100. No sorted bookmark left its folder. The older prompt gave no usable answer for 45 of 100; it is only the baseline of PR 4.
+- The labelling problem of step 1: the first version of `suggest-sample.mjs` wrote `rightEntries: []`, which the label page shows as "No entry fits". The owner confirmed that each of the 67 bookmarks was checked. The script now leaves the key out.
+- The report is `app/backend/data/suggest-blind.report.txt` (not in git).
+
 Two limits of this measurement:
 
 - A profile tag is not checked at first, so the review default applies none of them. The gate therefore measures the profile tags that the model proposes. It does not measure the tags that a user selects.
@@ -321,6 +345,8 @@ Two limits of this measurement:
 | 6 | GitHub import of public repos: drafts only. | See below. |
 
 PRs 1 and 2 change no suggestion. PR 3 changes the review default for all users (decision P4). PR 4 changes the single-bookmark suggestion for all users (decision P6). PR 5 changes a suggestion only for a user who has a profile, and it reaches both paths in the same release.
+
+**The off switch, 2026-12-10.** PR 5 was merged without a flag, so the profile went to the model for each user with active entries. After the blind check failed (section 9), the setting `PROFILE_IN_PROMPT` was added. It is off by default. Off: both paths read no profile for the request (`promptProfile` in `src/profile.js`), and the suggestions are the same as before PR 5. The "My context" view and the stored entries do not change. Turn it on only after a new blind check passes.
 
 PR 6 in detail:
 
@@ -349,7 +375,7 @@ Each item needs its own evidence from the labeled set before it is built.
 |---|---|---|
 | P1 | The schema change of migration 005, as section 5 describes it, with string entry IDs and the unique tag index. | Approved by the owner on 2026-11-18. |
 | P2 | The default tag that the form proposes for a project: `proj:<name>`, which the user can change, with the collision check. | Proposed. Both reviews agree. |
-| P3 | The privacy statement must cover three facts: the profile is stored, the active entries go to the model endpoint, and an applied profile tag is stored in Raindrop. This joins decision D6 of `docs/bookmark-store-plan.md`. | Open. Resolve before PR 5 is released to other users. |
+| P3 | The privacy statement must cover three facts: the profile is stored, the active entries go to the model endpoint, and an applied profile tag is stored in Raindrop. This joins decision D6 of `docs/bookmark-store-plan.md`. | Approved by the owner on 2026-12-10. The "My context" dialog states the three facts, and the dialog, the suggest panel and the suggest button name OpenRouter and the company that runs the model. D6 stays a separate decision for the stored copy. Note: PR 5 was released (#144) before this decision, with no flag, so a user with entries sent them to the model before the text named OpenRouter. |
 | P4 | PR 3 changes the review default for all users: a sorted bookmark keeps its folder unless the user selects a different one. | Proposed. Both reviews agree. It is released before PR 5. |
 | P5 | PR 6 sends a GitHub user name from the server to GitHub. All users share the limit of the server IP. | Proposed. Both reviews agree, with the partial-result fields. |
 | P6 | The single-bookmark suggestion moves to the v2 prompt for all users, in its own PR 4 with its own gate. Its results can change for a user with no profile. | Approved by the owner on 2026-11-19, after the comparison of PR 4 (section 9). |

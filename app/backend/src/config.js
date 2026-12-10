@@ -55,6 +55,10 @@ export const config = {
   // The stored copy of the bookmarks (docs/bookmark-store-plan.md). Off: the app loads from Raindrop, as before.
   // On: the app reads the database copy and a full sync fills it. Turn it on only after the privacy decision (D6).
   bookmarkStore: get('BOOKMARK_STORE', 'off') === 'on',
+  // The profile entries in the suggestion prompt (docs/profile-plan.md, PR 5). Off: the suggestions do not send
+  // the entries and give no profile tags. The "My context" view works in both states. The gate failed the blind
+  // check on 2026-12-10, so the setting stays off until a new blind check passes.
+  profileInPrompt: get('PROFILE_IN_PROMPT', 'off') === 'on',
   sync: {
     writeTries: 3, // database writes of one accepted change before the change is left to the next sync
     writeRetryMs: 200, // wait between two of these writes

@@ -30,7 +30,7 @@ There are three parts, and they do not have the same status.
 
 1. **Folder and tag suggestions.** Available. The model gets the folder names, the known tags, and the title, the URL, the note, the current folder and tags, and the start of the excerpt of each bookmark.
 2. **"My context".** Available. You add, edit and remove the entries yourself: projects, interests, and a short text about you. The app never writes an entry for you.
-3. **The context in the suggestions.** In the code, not fully released. When you have active entries, they go to the model with each suggestion request, and the model can propose the tag of an entry. Such a tag is not selected at first: you select it, or it is not added. The measurement of these tags passed on 2026-12-10, after a review of the disputed labels. It was not a blind run. One privacy decision is still open. The status is in [docs/profile-plan.md](docs/profile-plan.md). A user with no entries gets the same suggestions as before.
+3. **The context in the suggestions.** In the code, off by default. With `PROFILE_IN_PROMPT=on`, your active entries go to the model with each suggestion request, and the model can propose the tag of an entry. Such a tag is not selected at first: you select it, or it is not added. The measurement of these tags passed on 2026-12-10 after a review of the disputed labels, but it failed the blind check on a new set of 100 bookmarks on the same day (precision 63%, recall 46%). For this reason the setting is off. The privacy texts name OpenRouter (decision P3). The status is in [docs/profile-plan.md](docs/profile-plan.md). A user with no entries gets the same suggestions as before.
 
 An import of projects from GitHub is planned. It is not built.
 

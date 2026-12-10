@@ -149,7 +149,7 @@
       <p id="reviewErr" class="err" role="alert"></p>
     </div>
     <ul id="reviewList" class="review-list"></ul>
-    <p class="muted" id="suggestNotice">Suggesting sends the title, link, note and excerpt of each bookmark, its current folder and tags, your folder names, your known tags and the active entries of "My context" to the language model this app uses. Raindrop is not changed by a suggestion.</p>
+    <p class="muted" id="suggestNotice">Suggesting sends the title, link, note and excerpt of each bookmark, its current folder and tags, your folder names, your known tags and the active entries of "My context" to the language model this app uses. The request goes through OpenRouter to the company that runs the model. Raindrop is not changed by a suggestion.</p>
   </div>
   <strong id="bulkCount">0 selected</strong>
   <button id="bulkActions" class="btn sm phone-only" aria-expanded="false">Actions</button>
@@ -216,7 +216,7 @@
   <p class="muted">Describe your projects and interests here. The app gives the active entries to the language model, so that a suggestion can link a bookmark to one of your projects. A suggested tag from an entry is added only after you select it.</p>
   <ul class="pf-facts muted">
     <li>The profile is stored in the database of this app.</li>
-    <li>The app sends the active entries to the language model with each suggestion request: the text about you, and the name, description and tag of each entry. An entry that is not active is not sent.</li>
+    <li>The app sends the active entries to the language model with each suggestion request: the text about you, and the name, description and tag of each entry. An entry that is not active is not sent. The request goes through OpenRouter to the company that runs the model.</li>
     <li>A tag from the profile that you then apply to a bookmark becomes a normal tag in Raindrop. For a confidential project, use a tag that does not show its name.</li>
     <li>"Logout from Raindrop account" keeps the profile. "Delete my data" removes it.</li>
     <li>Do not write passwords or other secrets here.</li>
