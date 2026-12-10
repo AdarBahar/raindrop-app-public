@@ -1,6 +1,6 @@
 # Plan: a user profile for smarter suggestions
 
-Status: decision P1 (the schema) is approved. PR 1 (the backend) is merged ([#139](https://github.com/AdarBahar/raindrop-app/pull/139)). PR 2 (the view) is merged ([#140](https://github.com/AdarBahar/raindrop-app/pull/140)). PR 3 (the protection of sorted bookmarks) is merged ([#141](https://github.com/AdarBahar/raindrop-app/pull/141)). PR 4 (the single-bookmark path on the v2 prompt) is merged ([#142](https://github.com/AdarBahar/raindrop-app/pull/142)). Its gate of section 9 passed, and the owner approved decision P6 on 2026-11-19. PR 5 (the profile in the prompt) is built on the branch `feat/profile-prompt`. Its gate of section 9 failed in the first run on 2026-11-19. The reply check changed after that run. A second run is recorded in section 9. It gave 4 wrong matches by a shared name, and the rule of section 7.1, item 2, was added on 2026-11-20 after it. The next run is the third run. PR 6 is not started. Date: 2026-11-18.
+Status: decision P1 (the schema) is approved. PR 1 (the backend) is merged ([#139](https://github.com/AdarBahar/raindrop-app/pull/139)). PR 2 (the view) is merged ([#140](https://github.com/AdarBahar/raindrop-app/pull/140)). PR 3 (the protection of sorted bookmarks) is merged ([#141](https://github.com/AdarBahar/raindrop-app/pull/141)). PR 4 (the single-bookmark path on the v2 prompt) is merged ([#142](https://github.com/AdarBahar/raindrop-app/pull/142)). Its gate of section 9 passed, and the owner approved decision P6 on 2026-11-19. PR 5 (the profile in the prompt) is built on the branch `feat/profile-prompt`. Its gate of section 9 failed in the first run on 2026-11-19. The reply check changed after that run. A second run is recorded in section 9. It gave 4 wrong matches by a shared name, and the rule of section 7.1, item 2, was added on 2026-11-20 after it. The next run is the third run. PR 6 is not started. Date: 2026-11-18. Update 2026-12-10: the gate of PR 5 passed with the model `qwen/qwen4-35b-a3b` after a review of the disputed labels (section 9, "Gate runs of 2026-12-10"). The result is not from a blind run. Decision P3 (privacy) is still open.
 The plan had three reviews. The review documents are not kept in the repository. Sections 13 to 15 record each finding and its answer.
 Revision 2 added the changes from the first review. Version 1 improves tags only.
 Revision 3 adds the changes from the second review: the ID contract, tag ownership, the protection of sorted bookmarks before the model change, a stronger release gate, the adapter for the single-bookmark path, and two disclosures. Sections 13 and 14 give the answer to each finding.
@@ -287,6 +287,22 @@ Changes after this run, each approved by the owner on 2026-11-19:
 3. The entries "tools" and "infra" leave the set, because they are too wide for the rule "only a clear match".
 
 The limits of decision P7 do not change. But the set and the check changed after a result was seen, so the next run is not a blind run. Read its result with that in mind.
+
+**Gate runs of 2026-12-10, model `qwen/qwen4-35b-a3b` on OpenRouter.** The set has 96 bookmarks and 18 entries. The suggestions moved from Hetzner inference to OpenRouter on 2026-12-09 (PR #198). The baseline is the last Hetzner answers, scored again on the same 96 bookmarks. All figures are on the path with the profile.
+
+| Run | Precision | Recall | Predicted | No usable answer | Gate |
+|-----|-----------|--------|-----------|------------------|------|
+| Hetzner answers, `Qwen/Qwen3.6-35B-A3B-FP8` (baseline) | 86% (12 of 14) | 18% (12 of 65) | 14 | 18 | failed |
+| OpenRouter, before PR #200 | 92% (22 of 24) | 34% (22 of 65) | 24 | 17 | failed |
+| OpenRouter, with PR #200 | 88% (30 of 34) | 46% (30 of 65) | 34 | 2 | failed |
+| The same answers, labels reviewed | 94% (32 of 34) | 82% (32 of 39) | 34 | 2 | **passed** |
+
+- PR #200: for one bookmark, the model often sends one object and not an array. The parser now reads it. Without the fix, 17 of 96 requests gave no usable answer. PR #202 fixed the cause of the last 2 (an entry under its bookmark ID as a key). The saved answers are from before PR #202.
+- In 34 of the 35 missed tags of the run with PR #200, the model proposed no entry at all. The rule "When in doubt, use none" (section 7.1, item 3) causes this. One time, it named a different entry: `claude-tooling` in place of `drums-music` for a post about tools for music producers.
+- The label review: the owner confirmed a decision for each of the 39 cases where the model and the label disagreed (4 entries that the model proposed, 35 labels that it missed). Claude proposed each decision from the entry description and the rule of section 7.1, item 2. 2 entries were added and 28 labels were removed. Many removed labels followed the user's own Raindrop tag or a wide reading of the entry name (for example "product" on business news, "web" on any JavaScript library). The 9 other cases kept their labels: they are the 2 wrong and the 7 missed tags of the last row. The review file is `app/backend/data/profile-label-review.md`, and the set before it is `app/backend/data/suggest-eval.before-label-review.json` (not in git).
+- The limits of decision P7 did not change.
+
+The pass is not proof of a blind measurement. Only the disputed cases were reviewed, and the decisions were proposed after the answers of the model were seen, so the review moves the labels toward the model. The cases where the model and the label agreed were not checked again. A blind check needs a new labelled set, labelled before a run.
 
 Two limits of this measurement:
 

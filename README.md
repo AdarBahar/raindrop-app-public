@@ -30,7 +30,7 @@ There are three parts, and they do not have the same status.
 
 1. **Folder and tag suggestions.** Available. The model gets the folder names, the known tags, and the title, the URL, the note, the current folder and tags, and the start of the excerpt of each bookmark.
 2. **"My context".** Available. You add, edit and remove the entries yourself: projects, interests, and a short text about you. The app never writes an entry for you.
-3. **The context in the suggestions.** In the code, not fully released. When you have active entries, they go to the model with each suggestion request, and the model can propose the tag of an entry. Such a tag is not selected at first: you select it, or it is not added. The measurement that must prove the precision of these tags has not passed yet, and one privacy decision is open. The status is in [docs/profile-plan.md](docs/profile-plan.md). A user with no entries gets the same suggestions as before.
+3. **The context in the suggestions.** In the code, not fully released. When you have active entries, they go to the model with each suggestion request, and the model can propose the tag of an entry. Such a tag is not selected at first: you select it, or it is not added. The measurement of these tags passed on 2026-12-10, after a review of the disputed labels. It was not a blind run. One privacy decision is still open. The status is in [docs/profile-plan.md](docs/profile-plan.md). A user with no entries gets the same suggestions as before.
 
 An import of projects from GitHub is planned. It is not built.
 
@@ -48,7 +48,7 @@ The app uses two kinds of model. By default, both go through [OpenRouter](https:
 - **Reasoning.** The request turns off the reasoning step of the model. Reasoning costs output tokens, and the reply must be short JSON.
 - **Pacing.** The app keeps 1 second between two model requests for all users together. A 429 answer adds a pause of 15 seconds.
 - **Reply shapes.** The prompt asks for a JSON array. For one bookmark, the model sometimes sends one object, an object in a Markdown code block, or the entry under its bookmark ID as a key. The app reads these shapes. A batch reply that is not an array is refused and retried.
-- **Measurement.** `app/backend/scripts/suggest-eval.mjs` compares the answers with a private labelled set. On 2026-12-10, with 96 bookmarks, the suggestions put 92 bookmarks in the labelled folder, and no request failed without "My context". The context tags still miss their targets (precision 88% of 90%, recall 46% of 50%).
+- **Measurement.** `app/backend/scripts/suggest-eval.mjs` compares the answers with a private labelled set. On 2026-12-10, with 96 bookmarks, the suggestions put 92 bookmarks in the labelled folder, and no request failed without "My context". With "My context", the context tags reached precision 94% and recall 82% (targets 90% and 50%), after a review of the labels where the model and the label disagreed. That review saw the answers of the model, so it is not a blind measurement.
 - **Another endpoint.** Set `API_Endpoint` and `token` to use any OpenAI-compatible chat endpoint. That endpoint never gets `embed_token`.
 
 Until 2026-12-09, the suggestions used Hetzner inference (`Qwen/Qwen3.6-35B-A3B-FP8`, 10 requests a minute). That service stopped accepting the key, and the app moved to OpenRouter.
