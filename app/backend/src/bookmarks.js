@@ -2,6 +2,7 @@ import { config } from './config.js';
 import { classifyV2 } from './llm.js';
 import { raindropCall } from './raindrop.js';
 import { connectionGeneration, writeThrough } from './sync.js';
+import { singleUpdateEffect } from './effects.js';
 import { cleanTags, RequestError, sameTagSet, titleOf } from './util.js';
 import { groupHash } from './dupes.js';
 import { checkFolderName, checkTags } from './limits.js';
@@ -179,9 +180,7 @@ export async function save(svc, userId, rid, folderId, tagsIn, note) {
   const savedNote = res.item?.note ?? note;
   const tagsMatch = sameTagSet(savedTags, tags);
   // Raindrop accepted the change. The stored copy gets the object that Raindrop returned. Without it, the same fields.
-  await writeThrough(svc, userId, gen, res.item?._id === rid
-    ? { type: 'upsert', item: res.item }
-    : { type: 'update', ids: [rid], collectionId: colId, tags: savedTags, note });
+  await writeThrough(svc, userId, gen, singleUpdateEffect(res, rid, { collectionId: colId, tags: savedTags, note }));
 
   item.collection = { $id: colId };
   item.tags = savedTags;
@@ -219,12 +218,21 @@ export async function createFolder(svc, userId, nameIn) {
   if ([...c.collections.values()].some((n) => n.toLowerCase() === name.toLowerCase())) {
     throw new RequestError(409, `A folder named ${name} already exists.`);
   }
+  const folder = await createCollection(svc, userId, c, name);
+  if (!folder) throw new RequestError(502, 'Raindrop did not return the new folder.');
+  return { id: String(folder.id), name: folder.title };
+}
+
+// Create a folder in Raindrop. The stored copy and the loaded copy `c` get the new folder.
+// Returns { id, title }, or null when Raindrop returned no folder (then nothing is written).
+// It takes no queue turn: a caller in a turn can use it (queue rule in CLAUDE.md).
+export async function createCollection(svc, userId, c, name, call = raindropCall) {
   const gen = connectionGeneration(svc, userId);
-  const res = await raindropCall(svc, userId, 'POST', '/collection', { title: name });
+  const res = await call(svc, userId, 'POST', '/collection', { title: name });
   const created = res.item ?? {};
-  if (created._id === undefined) throw new RequestError(502, 'Raindrop did not return the new folder.');
+  if (created._id === undefined) return null;
   await writeThrough(svc, userId, gen, { type: 'upsertCollection', collection: created });
   const title = created.title ?? name;
   c.collections.set(created._id, title);
-  return { id: String(created._id), name: title };
+  return { id: created._id, title };
 }

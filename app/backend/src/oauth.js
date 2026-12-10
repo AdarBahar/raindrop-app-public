@@ -81,10 +81,29 @@ export function connect(svc, userId, tokens) {
   return locked(userId, () => saveTokens(svc, userId, tokens));
 }
 
+// The users whose tokens are in the process of removal: from the change of the generation to the end of the
+// token delete. In that time the generation is new already and the tokens still exist, so the two together do
+// not show that the user leaves. Code that sends user data to another service asks tokensLeaving() first.
+// The value is a count, because two removals of one user can overlap.
+function beginLeave(svc, userId) {
+  const leaving = (svc.leaving ??= new Map());
+  leaving.set(userId, (leaving.get(userId) ?? 0) + 1);
+  return () => {
+    const left = leaving.get(userId) - 1;
+    if (left > 0) leaving.set(userId, left);
+    else leaving.delete(userId);
+  };
+}
+
+export function tokensLeaving(svc, userId) {
+  return Boolean(svc.leaving?.has(userId));
+}
+
 // Remove the connection of one user. Refreshes in progress are discarded.
 export function disconnect(svc, userId) {
+  const end = beginLeave(svc, userId); // before the generation changes
   bump(svc, userId); // at once, so refreshes in progress stop now
-  return locked(userId, () => svc.store.deleteTokens(userId));
+  return locked(userId, () => svc.store.deleteTokens(userId)).finally(end);
 }
 
 // Trade the code from the callback for tokens.
@@ -118,8 +137,13 @@ export async function getAccessToken(svc, userId, { force = false } = {}) {
         let revoked = false;
         await locked(userId, async () => {
           if (generation(svc, userId) === gen) {
-            bump(svc, userId);
-            await svc.store.deleteTokens(userId);
+            const end = beginLeave(svc, userId);
+            try {
+              bump(svc, userId);
+              await svc.store.deleteTokens(userId);
+            } finally {
+              end();
+            }
             revoked = true;
           }
         });

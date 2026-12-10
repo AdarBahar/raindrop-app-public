@@ -119,7 +119,8 @@ test('bulk archive: a move to the folder Archive, created on first use', () => {
   // A bulk Archive stops when the user chose another step while the folder was created.
   assert.match(js, /if \(!go\.isConnected \|\| \$\('bulkPanel'\)\.hidden \|\| \$\('bulkPanel'\)\.dataset\.action !== 'archive'\) return;/);
   // After the wait, the move uses the selection of now.
-  assert.match(js, /delete body\.ids; delete body\.filter;\n\s+if \(allMatching\) body\.filter = Object\.fromEntries\(filterParams\(\)\); else body\.ids = \[\.\.\.selected\.keys\(\)\];/);
+  assert.match(js, /delete body\.ids; delete body\.filter;\n\s+setBulkTarget\(body\);/);
+  assert.match(js, /function setBulkTarget\(body\) \{\n\s+if \(allMatching\) body\.filter = Object\.fromEntries\(filterParams\(\)\); else body\.ids = \[\.\.\.selected\.keys\(\)\];\n\}/);
 });
 
 test('hover peek: a hovered row opens the drawer, a click on an action selects the bookmark', () => {

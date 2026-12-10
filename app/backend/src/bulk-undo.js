@@ -2,8 +2,9 @@
 import { loadAll } from './bookmarks.js';
 import { raindropCall } from './raindrop.js';
 import { connectionGeneration, writeThrough } from './sync.js';
+import { singleUpdateEffect } from './effects.js';
 import { RequestError, serialize } from './util.js';
-import { fail, failJob, getJob, jobs, kept, newJob, pendingOf } from './bulk-jobs.js';
+import { fail, failJob, getJob, kept, newJob, pendingOf, storeJob } from './bulk-jobs.js';
 import { apply, sameState, snapshot } from './bulk-state.js';
 
 // Start an undo job. It restores the folder and tags that each change of the original job replaced.
@@ -16,9 +17,14 @@ export async function startUndo(svc, userId, jobId, call = raindropCall) {
   const pending = pendingOf(original);
   if (pending.length === 0) throw new RequestError(409, 'This job was already undone.');
 
-  original.undoing = true;
+  original.undoing = true; // set first, so storeJob does not remove the original
   const job = newJob(userId, 'undo', pending.length, { isUndo: true, origin: original });
-  jobs(svc).set(job.id, job);
+  try {
+    storeJob(svc, job);
+  } catch (err) {
+    original.undoing = false;
+    throw err;
+  }
   runUndo(svc, userId, job, original, pending, call).catch((err) => failJob(job, err));
   return job;
 }
@@ -75,9 +81,7 @@ async function restoreOne(svc, userId, job, original, change, call) {
     skip(err.message);
     return;
   }
-  await writeThrough(svc, userId, gen, res?.item?._id === change.id
-    ? { type: 'upsert', item: res.item }
-    : { type: 'update', ids: [change.id], collectionId: change.before.collection_id ?? undefined, tags: change.before.tags });
+  await writeThrough(svc, userId, gen, singleUpdateEffect(res, change.id, { collectionId: change.before.collection_id ?? undefined, tags: change.before.tags }));
   // Only a restore that Raindrop accepted counts. A failed one stays pending, so a retry can run it.
   original.restored.add(change.id);
   const before = snapshot(item);

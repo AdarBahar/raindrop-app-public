@@ -28,7 +28,7 @@ const read = async (over, entries) => parseRepliesV2(reply(over), [1], folders, 
 
 test('without a profile, the prompt is the current prompt, byte for byte', async () => {
   const none = buildMessagesV2(batch, folders, vocab);
-  // The hash of the system message. It changed on 2026-11-20 with the prompt rules 9 to 13 (llm.js).
+  // The hash of the system message. It changed on 2026-11-20 with the prompt rules 9 to 13 (llm-prompt.js).
   // Update this hash only when the prompt changes on purpose.
   assert.equal(createHash('sha256').update(none[0].content).digest('hex'), '0e43a4089fc1acaabd0a870b392a9ac25c47e28c45ccbccc86d419997c6d9f48');
   assert.equal(none[1].content, JSON.stringify({ folders, knownTags: vocab, bookmarks: batch }));
@@ -274,7 +274,8 @@ test('the review: a profile tag has a box that is not checked, and apply sends o
   // The tags that Apply and "Apply all" send: the tag field, the selected new tags, the selected profile tags.
   const box = { splitTags: (text) => (text || '').split(',').map((t) => t.trim()).filter(Boolean) };
   const fn = js.match(/function reviewTags\(c\) \{[\s\S]*?\n\}/)[0];
-  vm.runInNewContext(`${fn}\nthis.reviewTags = reviewTags;`, box);
+  // The page loads rules.js (hasTag, addTag) before review.js.
+  vm.runInNewContext(`${front('rules.js')}\n${fn}\nthis.reviewTags = reviewTags;`, box);
   const card = (selected) => ({ tags: 'a, b', newTags: new Set(['n']), profileTags: new Set(selected) });
   assert.deepEqual([...box.reviewTags(card([]))], ['a', 'b', 'n']);
   assert.deepEqual([...box.reviewTags(card(['proj:x']))], ['a', 'b', 'n', 'proj:x']);
@@ -287,7 +288,7 @@ test('the editor: a profile tag has a box that is not checked until the tag is i
   vm.runInNewContext(`${rules}\nthis.suggestionNote = suggestionNote;`, box);
   const note = box.suggestionNote({ status: 'ready', reason: 'r', profileTags: [{ tag: 'proj:x', entryId: '7', entryName: 'X' }] }, '10');
   assert.deepEqual(JSON.parse(JSON.stringify(note.profile)), [{ tag: 'proj:x', entryName: 'X' }]);
-  const js = front('list.js');
+  const js = front('editor.js');
   assert.match(js, /data-act="ptag" data-id="\$\{b\.id\}" value="\$\{esc\(p\.tag\)\}"\$\{has\(p\.tag\) \? ' checked' : ''\}/);
   // The answer of the model puts no profile tag in the tags of the editor: only d.tags.
   assert.match(js, /editing\[id\] = \{folderId: String\(d\.folderId\), tags: d\.tags, note: d, \.\.\.noteStart\(lastResults\.find\(x => x\.id === id\)\)\};/);

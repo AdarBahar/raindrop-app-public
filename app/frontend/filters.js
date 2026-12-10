@@ -1,5 +1,5 @@
-// The page script, part 2 of 9: The filters, the date presets, and the folders and tags in the sidebar.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the filters, the date presets, and the folders and tags in the sidebar.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // ---- Filters ----
 function activeFilterCount() {
@@ -123,9 +123,7 @@ function renderFilterState() {
   $('dates').hidden = preset !== 'custom';
   renderNeedsSwitch();
   document.querySelectorAll('[data-tag]').forEach(b => {
-    const on = filterTags().some(t => t.toLowerCase() === b.dataset.tag.toLowerCase());
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', String(on));
+    setOn(b, hasTag(filterTags(), b.dataset.tag));
   });
 }
 

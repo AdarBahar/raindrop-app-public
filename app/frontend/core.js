@@ -1,5 +1,5 @@
-// The page script, part 1 of 9: The state of the page, the small helpers and the API client.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the state of the page, the small helpers and the API client.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 const $ = id => document.getElementById(id);
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone; // the user's zone, for the date filters
@@ -18,11 +18,17 @@ let preset = defaultPreset, folder = '', page = 1, pageSize = 50, timer = null;
 let lastGroups = null; // the duplicate groups of the last list, with status "dupes"; else null
 let keptGroup = null;  // the group of the last "Keep all", for its Undo
 let lastResults = [], metaFolders = [], metaTags = [], runSeq = 0;
+// With search text and the embeddings on the server, the list also has hits by meaning (`match` is 'meaning'):
+// bookmarks that do not have the search words (docs/ui-elements.md, section 4.3).
+// The IDs of the hits by meaning that the list showed with its filters (listFilter). A selection of "all matching"
+// does not have them. "Clear selection" keeps them, because the cards stay on the page.
+const relatedIds = new Set();
 // The date counts with no filter (from /api/meta), and with the other filters on (from /api/bookmarks).
 let metaPresets = {}, filteredPresets = null;
 // With the status "Unsorted or no tags": the kind of gap ('' any, 'both', 'folder', 'tags'), and the count of each kind.
 let needsKind = '', needsCounts = null;
-let pageInfo = {matched: 0, total: 0, pages: 1};
+// direct: the count of the direct hits in matched. Without hits by meaning, it is equal to matched.
+let pageInfo = {matched: 0, direct: 0, total: 0, pages: 1};
 let loaded = false;           // true after the first list answer
 const editing = {};           // id -> {folderId, tags, busy, error, warn, creating, newName, confirmDiscard}
 const suggesting = new Set(); // ids of bookmarks whose suggestion is still pending
@@ -44,15 +50,15 @@ function setOn(b, on) {
 function ago(iso) {
   const created = new Date(iso), now = new Date();
   const minutes = Math.floor((now - created) / 60000);
-  const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  const unitsAgo = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   const sixMonths = new Date(now); sixMonths.setMonth(sixMonths.getMonth() - 6);
   if (created < sixMonths) return 'more than 6 months ago';
-  if (minutes < 60) return plural(Math.max(minutes, 1), 'minute');
+  if (minutes < 60) return unitsAgo(Math.max(minutes, 1), 'minute');
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return plural(hours, 'hour');
+  if (hours < 24) return unitsAgo(hours, 'hour');
   const days = Math.floor(hours / 24);
-  if (days < 21) return plural(days, 'day');
-  return plural(Math.floor(days / 7), 'week');
+  if (days < 21) return unitsAgo(days, 'day');
+  return unitsAgo(Math.floor(days / 7), 'week');
 }
 
 // One colour for each folder. The bar of a bookmark and the folder name in the side list use the same hue.
@@ -66,6 +72,8 @@ function hue(key) {
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The tags in a comma-separated text, without spaces at the ends and without empty entries.
 function splitTags(text) { return (text || '').split(',').map(t => t.trim()).filter(Boolean); }

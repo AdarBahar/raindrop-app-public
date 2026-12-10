@@ -200,6 +200,7 @@ export function storeOps(q, inTx) {
            SELECT DISTINCT user_id FROM bookmarks
            UNION SELECT user_id FROM collections
            UNION SELECT user_id FROM sync_state
+           UNION SELECT user_id FROM bookmark_embeddings
          ) u
          WHERE NOT EXISTS (SELECT 1 FROM raindrop_tokens t WHERE t.user_id = u.user_id)
          ORDER BY u.user_id`,
@@ -207,7 +208,8 @@ export function storeOps(q, inTx) {
       return rows.map((row) => row.user_id);
     },
 
-    // Delete the stored bookmarks, folders and sync state of one user, for example after a disconnect.
+    // Delete the stored bookmarks, folders, sync state and embedding vectors of one user, for example after
+    // a disconnect.
     async deleteBookmarkStore(userId) {
       await inTx(async (q2) => {
         for (const table of STORE_TABLES) await q2(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
@@ -216,5 +218,6 @@ export function storeOps(q, inTx) {
   };
 }
 
-// The tables of the stored copy. Each one has a user_id column.
-export const STORE_TABLES = ['bookmarks', 'collections', 'sync_state'];
+// The tables of the stored copy. Each one has a user_id column. The embedding vectors (migration 006) are in
+// the list because they come from the text of the bookmarks, so they go away with the copy.
+export const STORE_TABLES = ['bookmarks', 'collections', 'sync_state', 'bookmark_embeddings'];

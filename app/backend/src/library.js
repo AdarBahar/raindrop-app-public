@@ -1,6 +1,7 @@
 // The bookmarks and folders of each user, in memory: the load from Raindrop or from the stored copy,
 // the cache, and the account name. See src/bookmarks.js.
 import { config } from './config.js';
+import { generation } from './oauth.js';
 import { raindropCall } from './raindrop.js';
 import { fetchAllItems, fetchCollections, remoteCount } from './raindrop-fetch.js';
 import { storeVersion, syncProgress } from './sync.js';
@@ -20,6 +21,9 @@ export function userCache(svc, userId) {
   return svc.cache.get(userId);
 }
 
+// Each load records in `gen` the connection generation (oauth.js) that it started under. Data whose `gen` is not
+// the generation of the user now belongs to an old connection. A disconnect changes the generation before it
+// deletes the tokens and drops the cache, so in that time only `gen` shows that the data is old.
 // The bookmarks and folders of one user, in memory. With the stored copy (config.bookmarkStore) they come
 // from the database, and a full sync fills it (src/sync.js). Without it, they come from Raindrop.
 export function loadAll(svc, userId, force = false) {
@@ -37,6 +41,7 @@ function loadFromStore(svc, userId) {
   if (c.loading) return c.loading;
 
   c.loading = (async () => {
+    const gen = generation(svc, userId);
     const version = storeVersion(svc, userId);
     const state = await svc.store.getSyncState(userId);
     if (!state?.lastFullAt) throw new RequestError(409, 'The bookmarks are not synced yet. Try again in a moment.');
@@ -44,7 +49,7 @@ function loadFromStore(svc, userId) {
     const collections = new Map([[-1, 'Unsorted']]);
     for (const folder of folders) collections.set(folder._id, folder.title);
     // A commit that ran during the read makes this data old. The version stays as it was, so the next call reads again.
-    Object.assign(c, { at: Date.now(), items, collections, stored: true, version });
+    Object.assign(c, { at: Date.now(), items, collections, stored: true, version, gen });
     return c;
   })().finally(() => {
     c.loading = null;
@@ -59,6 +64,7 @@ function loadFromRaindrop(svc, userId, force = false) {
   if (!force && c.items.length && Date.now() - c.at < config.cacheMs) return Promise.resolve(c);
 
   c.loading = (async () => {
+    const gen = generation(svc, userId);
     const collections = new Map([[-1, 'Unsorted']]);
     const totals = new Map();
     for (const col of await fetchCollections(svc, userId, raindropCall)) {
@@ -73,7 +79,7 @@ function loadFromRaindrop(svc, userId, force = false) {
         progress.loaded = loaded;
       },
     });
-    Object.assign(c, { at: Date.now(), items, collections });
+    Object.assign(c, { at: Date.now(), items, collections, gen });
     return c;
   })().finally(() => {
     c.loading = null;
@@ -99,6 +105,9 @@ async function allCount(svc, userId, totals) {
 export function forget(svc, userId) {
   svc.cache.delete(userId);
   svc.profiles.delete(userId);
+  // What the search by meaning keeps in memory (src/semantic.js): the stored vectors and the vectors of the search texts.
+  svc.vectorCache?.delete(userId);
+  svc.queryVectors?.delete(userId);
 }
 
 // Name and email of the Raindrop account connected for one user. Cached until disconnect.

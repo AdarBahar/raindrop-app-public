@@ -10,6 +10,12 @@ import { cleanTags } from './util.js';
 //   { type: 'addTags', ids, tags }                  a bulk add of tags (Raindrop appends them)
 //   { type: 'upsertCollection', collection }        a created or changed folder
 
+// The effect of a single update (PUT /raindrop/{id}) that Raindrop accepted. When Raindrop returned the
+// bookmark, the stored copy gets that object. If not, the stored copy gets `fields` (collectionId, tags, note).
+export function singleUpdateEffect(res, id, fields) {
+  return res?.item?._id === id ? { type: 'upsert', item: res.item } : { type: 'update', ids: [id], ...fields };
+}
+
 export function moveRaw(raw, collectionId) {
   if (raw.collection?.$id === collectionId) return null;
   const next = { ...raw, collection: { ...raw.collection, $id: collectionId } };

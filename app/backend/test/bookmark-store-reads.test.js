@@ -216,7 +216,7 @@ describe('the stored copy turned on', { skip: SKIP_REASON }, () => {
       assert.equal(res.json.results.length, 25);
       assert.deepEqual(Object.keys(res.json.results[0]).sort(), [
         'collection', 'collection_id', 'created', 'domain', 'dupe_note', 'dupes', 'excerpt', 'id', 'is_new', 'last_visit', 'link',
-        'loose_key', 'maybe_dupes', 'maybe_why', 'needs', 'note', 'period', 'tags', 'title', 'url_key', 'visits',
+        'loose_key', 'maybe_dupes', 'maybe_why', 'needs', 'note', 'period', 'player', 'tags', 'title', 'url_key', 'visits',
       ]);
       const meta = (await call('GET', '/api/meta')).json;
       const names = meta.collections.map((c) => c.name);

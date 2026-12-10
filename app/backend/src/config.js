@@ -18,10 +18,11 @@ function loadEnvFile(path) {
   return values;
 }
 
-// Values from the real environment win over the env file.
+// Values from the real environment win over the env file. An empty value is a missing value: a line such as
+// `llm_model=` gives the default, not an empty setting.
 const envPath = process.env.RAINDROP_ENV_FILE || join(BACKEND, '.env');
 const file = loadEnvFile(envPath);
-const get = (name, fallback = '') => process.env[name] ?? file[name] ?? fallback;
+const get = (name, fallback = '') => process.env[name] || file[name] || fallback;
 
 const port = Number(get('PORT', '8100'));
 
@@ -33,6 +34,9 @@ function versionOf() {
   return /^[A-Za-z0-9._-]{1,64}$/.test(text) ? text : 'dev';
 }
 
+const embedEndpoint = get('embed_endpoint', 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
+const llmEndpoint = get('API_Endpoint', 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
+
 const logoutUrl = get('ADMINTOOLS_LOGOUT_URL'); // the Admintools sign-out page. Only https is accepted.
 
 export const config = {
@@ -41,7 +45,6 @@ export const config = {
   adminLogoutUrl: /^https:\/\/\S+$/.test(logoutUrl) ? logoutUrl : '',
   port,
   frontendDir: FRONTEND,
-  dataDir: get('DATA_DIR', join(BACKEND, 'data')),
   database: {
     url: get('DATABASE_URL'), // runtime role, for the app
     adminUrl: get('DATABASE_ADMIN_URL'), // admin role, for migrations only
@@ -92,11 +95,43 @@ export const config = {
     redirectUri: get('RAINDROP_REDIRECT_URI', `http://127.0.0.1:${port}/oauth/callback`),
     minIntervalMs: 700, // keeps each user under 120 calls per minute
   },
+  // The chat endpoint for the folder and tag suggestions (src/llm.js). The default is OpenRouter. When `token` is
+  // not set and the chat endpoint is the embeddings endpoint, the chat uses the embeddings key (embed_token).
+  // A different endpoint never gets that key.
   llm: {
-    endpoint: get('API_Endpoint').replace(/\/+$/, ''),
-    token: get('token'),
-    model: get('llm_model'),
-    minIntervalMs: 6500, // the endpoint allows 10 requests per 60 seconds per key
+    endpoint: llmEndpoint,
+    token: get('token') || (llmEndpoint === embedEndpoint ? get('embed_token') : ''),
+    // The cheapest model that gives usable JSON for this task (OpenRouter prices of 2026-12-09:
+    // USD 0.024 in and 0.144 out for each million tokens). One request costs less than USD 0.001.
+    model: get('llm_model', 'qwen/qwen4-35b-a3b'), // one bookmark, in the editor
+    batchModel: get('llm_model_batch', get('llm_model', 'qwen/qwen4-35b-a3b')), // up to suggestBatch bookmarks in one request
+    minIntervalMs: 1000, // the pause between two requests. A 429 answer adds a pause of 15 seconds.
     retryWaitMs: 2000, // the pause before the next try of a failed request (connection failure or 5xx)
+  },
+  // The embeddings endpoint, for the semantic search (src/embeddings.js). It is separate from the chat endpoint,
+  // because the chat endpoint has no embeddings route. Without embed_token, the embeddings are off.
+  embed: {
+    endpoint: embedEndpoint,
+    token: get('embed_token'),
+    model: get('embed_model', 'baai/bge-m3'),
+    batch: 64, // most texts in one request
+    textLength: 4000, // characters of one text that go to the model
+    timeoutMs: 30000,
+    retryWaitMs: 2000, // the pause before the next try of a failed request (connection failure or 5xx)
+    rateWaitMs: 15000, // the pause after a 429 answer
+    indexIntervalMs: 60 * 1000, // the index job of one user runs at most this often (src/embed-index.js)
+    indexRetryMs: 5 * 60 * 1000, // the wait before the next run after a failed run
+    // The semantic search (src/semantic.js).
+    queryTimeoutMs: 5000, // the request for the vector of a search text has one try and this timeout
+    queryCache: 100, // the vectors of the last search texts of one user that stay in memory
+    queryCacheMs: 10 * 60 * 1000, // and the time that one of them stays
+    vectorCacheMs: 60 * 1000, // the stored vectors of a user stay in memory for this time
+    // A bookmark is related to the search text when its cosine similarity is at least minScore and at most
+    // relatedMargin below the best score of the search. The scores of one model are near each other, and their
+    // level changes with the search text, so a fixed limit alone gives 0 results for one text and 90 for the
+    // next. The values come from a measurement with 868 real bookmarks and baai/bge-m3 (2026-12-02).
+    minScore: 0.45,
+    relatedMargin: 0.05,
+    relatedMax: 20, // most hits by meaning in one search
   },
 };

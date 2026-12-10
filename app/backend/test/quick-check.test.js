@@ -54,7 +54,7 @@ test('quick check: the answer is kept for 60 seconds, and a full check clears it
 });
 
 test('quick check: the route takes no queue turn, and the full check clears the kept answer', () => {
-  const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+  const server = readFileSync(new URL('../src/api-routes.js', import.meta.url), 'utf8');
   assert.match(server, /if \(method === 'GET' && path === '\/api\/changes'\) return sendJson\(res, 200, await bookmarks\.changes\(svc, userId\)\);/);
   assert.match(server, /const found = await bookmarks\.pull\(svc, userId\);\n\s*bookmarks\.forgetChanges\(svc, userId\);/);
 });

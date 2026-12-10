@@ -151,13 +151,13 @@ test('the editor note: a proposed folder, and the text for tags over the limit',
 });
 
 test('the editor keeps the answer, shows the note, and creates nothing by itself', () => {
-  const js = readFileSync(new URL('../../frontend/list.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../../frontend/editor.js', import.meta.url), 'utf8');
   assert.match(js, /editing\[id\] = \{folderId: String\(d\.folderId\), tags: d\.tags, note: d, \.\.\.noteStart\(lastResults\.find\(x => x\.id === id\)\)\};/);
   assert.match(js, /\$\{ed\.note \? noteHtml\(b, ed\) : ''\}/);
   assert.match(js, /data-act="usefolder"[^>]*>Move to this folder</);
   assert.match(js, /data-act="useproposed"[^>]*>Use this name</);
   // "Use this name" only opens the name box. The create call stays in the "Create folder" button.
-  const branch = js.slice(js.indexOf("act === 'useproposed'"), js.indexOf("act === 'rmtag'"));
+  const branch = js.slice(js.indexOf('function useProposedAct('), js.indexOf('function removeTagAct('));
   assert.match(branch, /ed\.creating = true; ed\.newName = ed\.note\.proposedFolder;/);
   assert.doesNotMatch(branch, /createFolder|postJson/);
 });

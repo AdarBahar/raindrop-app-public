@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { STORE_TABLES, storeOps } from './store-bookmarks.js';
+import { embeddingOps } from './store-embeddings.js';
 
 // Data access for all users. The database holds the tables from migrations/.
 // Every table except users has a user_id column.
@@ -68,6 +69,7 @@ function createStore(pool) {
 
   return {
     ...poolOps,
+    ...embeddingOps(run),
 
     // Run fn(ops) in one transaction. ops has the stored-copy functions, bound to the transaction.
     // The caller owns the queue turn. Do not take a queue inside fn.

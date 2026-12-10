@@ -1,11 +1,12 @@
 import { config } from './config.js';
-import { loadAll } from './bookmarks.js';
+import { createCollection, loadAll } from './bookmarks.js';
 import { classifyV2 } from './llm.js';
 import { raindropCall } from './raindrop.js';
 import { typeForLink } from './rules.js';
 import { connectionGeneration, writeThrough } from './sync.js';
+import { singleUpdateEffect } from './effects.js';
 import { cleanTags, RequestError, sameTagSet, serialize, titleOf } from './util.js';
-import { fail, failJob, finishJob, getJob, jobs, kept, newJob, pruneJobs, runningSuggest } from './bulk-jobs.js';
+import { fail, failJob, finishJob, getJob, kept, newJob, runningSuggest, storeJob } from './bulk-jobs.js';
 import { changesOf, folderTargetOf, resolveIds, selectorOf, tagTargetOf } from './bulk-input.js';
 import { apply, sameState, snapshot, stateOf } from './bulk-state.js';
 import { runSuggest } from './bulk-suggest.js';
@@ -65,7 +66,6 @@ export async function startJob(svc, userId, body, call = raindropCall, ask = cla
   if (body.action === 'suggest' && runningSuggest(svc, userId)) {
     throw new RequestError(409, 'A suggestion job is already running. Wait for it to finish, or cancel it.');
   }
-  pruneJobs(svc);
   const job = newJob(userId, body.action, ids.length + (plan ? plan.rejected.length : 0), {
     restored: new Set(), // ids of bookmarks whose undo finished: restored, or skipped because they changed again
     undoing: false, // true while an undo job runs
@@ -74,7 +74,7 @@ export async function startJob(svc, userId, body, call = raindropCall, ask = cla
     reviewed: null, // suggest job: the state of each bookmark when it was reviewed
     baseline, // apply job: the reviewed state that Raindrop is compared with. Null compares with the cache.
   });
-  jobs(svc).set(job.id, job);
+  storeJob(svc, job);
   // Rows refused in the apply plan are reported first, so the job shows them with the others.
   if (plan) for (const { id, reason } of plan.rejected) fail(job, bookmarkOf(c, id), reason);
   const work = body.action === 'suggest'
@@ -115,13 +115,9 @@ async function runApply(svc, userId, job, ids, change, call) {
         const c = await loadAll(svc, userId);
         const existing = [...c.collections].find(([, n]) => n.toLowerCase() === key);
         if (existing) return existing[0];
-        const gen = connectionGeneration(svc, userId);
-        const res = await call(svc, userId, 'POST', '/collection', { title: name });
-        const created = res.item ?? {};
-        if (created._id === undefined) throw new Error('Raindrop did not return the new folder.');
-        await writeThrough(svc, userId, gen, { type: 'upsertCollection', collection: created });
-        c.collections.set(created._id, created.title ?? name);
-        return created._id;
+        const folder = await createCollection(svc, userId, c, name, call);
+        if (!folder) throw new Error('Raindrop did not return the new folder.');
+        return folder.id;
       });
       if (folderId === null) break;
       for (const id of rowIds) change.get(id).folderId = folderId;
@@ -264,9 +260,7 @@ async function runChunk(svc, userId, job, ids, change, call) {
   // so the stored copy gets the same change as the request. A single update returns the item.
   if (job.action === 'removeTags' || job.action === 'apply') {
     const { item, next } = work[0];
-    await writeThrough(svc, userId, gen, res?.item?._id === item._id
-      ? { type: 'upsert', item: res.item }
-      : { type: 'update', ids: [item._id], collectionId: next.collectionId, tags: next.tags });
+    await writeThrough(svc, userId, gen, singleUpdateEffect(res, item._id, { collectionId: next.collectionId, tags: next.tags }));
   } else if (job.action === 'move') {
     await writeThrough(svc, userId, gen, { type: 'move', ids: bookmarkIds, collectionId: change.folderId });
   } else {

@@ -20,6 +20,7 @@ const svc = {
   refreshing: new Map(),
   syncs: new Map(),
   logSyncs: true, // one log line for each sync of the stored copy
+  indexEmbeddings: true, // keep the embedding vectors current, when embed_token is set (src/embed-index.js)
 };
 
 // Change-log rows older than the retention time are removed at start and then once a day.

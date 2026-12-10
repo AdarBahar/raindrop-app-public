@@ -113,3 +113,17 @@ export function sameTagSet(a, b) {
   const y = lower(b);
   return x.size === y.size && [...x].every((t) => y.has(t));
 }
+
+// A timeout or an abort. These are not retried.
+export function isTimeout(err) {
+  return err?.name === 'TimeoutError' || err?.name === 'AbortError';
+}
+
+// Release the body of an answer that is not used, so the connection is free again.
+export async function releaseBody(res) {
+  try {
+    await res.body?.cancel();
+  } catch {
+    // The body is already closed or broken. Nothing to release.
+  }
+}

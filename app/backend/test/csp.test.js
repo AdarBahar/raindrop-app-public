@@ -30,6 +30,7 @@ describe('content security policy', () => {
     assert.equal(directive('style-src'), "style-src 'self'");
     assert.equal(directive('connect-src'), "connect-src 'self'");
     assert.equal(directive('font-src'), "font-src 'self'");
+    assert.equal(directive('frame-src'), 'frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
     assert.match(csp, /frame-ancestors 'none'/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('referrer-policy'), 'same-origin');

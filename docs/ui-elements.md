@@ -1,8 +1,8 @@
 # Raindrop app: UI element reference
 
 This document lists every UI element of the app. It is for the UI designer and the backend team.
-Current sources: `app/frontend/index.html`, the page script in `app/frontend/` (`core.js`, `filters.js`, `list.js`, `bulk.js`, `review.js`, `bulk-drawer.js`, `keys.js`, `context.js`, `app.js`), `app/frontend/styles.css`.
-Current server rules: `app/backend/src/bookmarks.js`, `listing.js`, `bulk-input.js`, `limits.js`, `profile.js`, `server.js`, `config.js`, `util.js`.
+Current sources: `app/frontend/index.html`, the page script in `app/frontend/` (`core.js`, `filters.js`, `list.js`, `dupes-view.js`, `editor.js`, `bulk.js`, `review.js`, `bulk-drawer.js`, `keys.js`, `context.js`, `app.js`), `app/frontend/styles.css`.
+Current server rules: `app/backend/src/bookmarks.js`, `listing.js`, `bulk-input.js`, `limits.js`, `profile.js`, `server.js`, `api-routes.js`, `config.js`, `util.js`.
 Text in quotes is the exact current copy. Items marked **Proposed** are new decisions. They need review.
 
 ## 0. Limits and time rules (apply to the whole app)
@@ -42,7 +42,7 @@ Raindrop does not state these values, so the app sets them. The server checks th
 
 Raindrop call pacing: the app keeps 700 ms between calls for each user. That gives about 85 calls per minute. A bulk action of 1,000 bookmarks with tag removal needs about 12 minutes. The UI must show progress for such actions (section 5.6).
 
-Model call pacing: all users share the model endpoint, which allows 10 requests a minute. The app keeps 6.5 s between model calls in total, and users take turns, so one user's queued calls do not hold up another user's call. Each user can run one suggestion job at a time; starting a second one while the first runs returns 409 with the message "A suggestion job is already running. Wait for it to finish, or cancel it."
+Model call pacing: all users share the model endpoint. The app keeps 1 s between model calls in total (`config.llm.minIntervalMs`), and a 429 answer adds a pause of 15 s, and users take turns, so one user's queued calls do not hold up another user's call. Each user can run one suggestion job at a time; starting a second one while the first runs returns 409 with the message "A suggestion job is already running. Wait for it to finish, or cancel it."
 
 ### 0.3 Date and time rules
 - The browser shows every date and time in the **user's local time zone**.
@@ -162,6 +162,15 @@ This replaces the old "Disconnect Raindrop" button and its browser confirm box.
   - Each filter change removes the selection controls and closes an open bulk step at once, before the new list comes. "Select all N matching bookmarks" does nothing while the list on the page has other filters than the current ones.
   - With search text, each result shows a date label in its meta line: "Today", "Last 7 days", "Last 30 days" or "Older than 30 days". The label is the narrowest preset that has the bookmark. `/api/bookmarks` gives it in `period` (`today`, `last7`, `last30`, `older`).
   - With search text, "All time" is not a filter in the count of "Filters (n)". Each other preset is.
+  - **Search by meaning.** When `/api/meta` has `semantic: true` (the server has the embeddings, `embed_token`), each text search also finds bookmarks by meaning, with each sort. It does not run in the duplicate view.
+    - A direct hit has the search words. A hit by meaning does not have them: its text is near the search text in meaning.
+    - A bookmark is a hit by meaning when its score (cosine similarity) is at least 0.45 and at most 0.05 below the best score of the bookmarks that pass the folder, tag, status and visited filters, with or without the words. At most 20 bookmarks are hits by meaning, the nearest ones. The date filter and the switch of 4.5 then apply to them as to the direct hits. The level of the scores changes with the search text, so the limit follows the best score.
+    - The two kinds are in one list, in the order of the sort select. They are in the count line, in the date counts and in the pages.
+    - Each card shows a badge before its other badges. A direct hit shows "Exact match". A hit by meaning shows its level: "Closely related" (score 0.58 or more), "Related" (0.50 to 0.58) or "Loosely related" (below 0.50). The tooltip of the level has the similarity in percent (the score times 100, rounded). A percent on the badge misleads, because the scores of real hits are between 0.45 and about 0.7.
+    - "Exact match" means that each search word is in the searched fields, also as a part of a longer word ("hack" matches "hacked").
+    - When the list has hits by meaning, the count line ends with "(<d> exact matches, <m> related)".
+    - A bulk action on all matching bookmarks has the direct hits only. The link is then "Select all <d> exact matches", and the count of the selection is <d>. The checkbox above the list selects the direct hits of the page. The user can select a hit by meaning row by row. With "all matching" on, the checkbox of a hit by meaning is off, and a hit by meaning that was selected before is not selected.
+    - If the embeddings endpoint does not answer in 5 seconds, or fails, the list has the direct hits only, with no badges, and the count line gets "The search for related bookmarks is not available now. The list shows the exact matches only."
 
 ### 4.4 Sort select
 - Count: 1 select, 6 options. Default: "Newest first".
@@ -316,6 +325,7 @@ This replaces the old "Disconnect Raindrop" button and its browser confirm box.
 ### 4.13 Result count line
 - Where: last row of the header, left side. Count: 1.
 - Text when the list is loaded: "Showing <from>–<to> of <matched> bookmarks" (**Proposed** with paging). Example: "Showing 1–50 of 312 bookmarks".
+- A list with at least one bookmark ends with the order of the list: " - sorted by <label of the sort select>". It comes after the filters and after the counts of the search by meaning (4.3). Example: "Showing 1–31 of 31 bookmarks matching \"hack\" (23 exact matches, 8 related) - sorted by Newest first". The duplicate view does not show it, because the sort select does not apply there (4.5).
 - Text with no filter: "<matched> bookmarks". One result reads "1 bookmark" in each text of this line.
 - With a filter other than the date, the text names the filters after the count, separated by commas: "in folder <folder>", "with tag #<tag>" (or "with tags #a, #b"), "matching \"<text>\"", "new only", "unsorted or with no tags" (with the switch of 4.5: "unsorted and with no tags", "unsorted" or "with no tags"), "in duplicate groups", "visited" or "not visited". Example: "Showing 1–4 of 4 bookmarks in folder Business & Startups, with tag #docs". The date filter is not in the text, because the date tabs show it.
 - No match: "No bookmarks match" with the same filter text, for example "No bookmarks match in folder Business & Startups."
@@ -378,6 +388,19 @@ Each card holds these items, from left to right and top to bottom:
 5. Tag chips. One chip per tag. No remove button in the list view. Empty when there are no tags.
 6. Excerpt (optional). Grey text. Up to 200 characters. Not shown when the excerpt is empty.
 6a. Note (optional). The note of the user, below the excerpt, with the small label "Note" and a line on its left side. It is plain text: the line breaks stay, and Markdown or HTML shows as typed. The card shows at most 6 lines. The editor shows the full text. Not shown when the note is empty.
+6b. Video player (**Proposed**, phase 2). Shown for a link to a YouTube video or a Vimeo video. The server reads the video ID and builds the frame address (`app/backend/src/video.js`, field `player` of each result). The YouTube ID is the one that section 4.5 reads. Playlists and other video hosts have no player.
+   - YouTube: the frame uses `youtube-nocookie.com`. The button is the YouTube logo (red).
+   - Vimeo: the frame uses `player.vimeo.com/video/<number>`. The accepted links are `vimeo.com/<number>`, `vimeo.com/<number>/<hash>`, `vimeo.com/channels/<name>/<number>`, `vimeo.com/groups/<name>/videos/<number>` and `player.vimeo.com/video/<number>`. The privacy hash (in the path, or the `h` query value; at least 6 hexadecimal characters) goes to the frame as `?h=`. An empty `h` value is no hash. Any other path (showcase, album, event, review), any host other than `vimeo.com`, `www.vimeo.com` and `player.vimeo.com`, and a hash that is not at least 6 hexadecimal characters give no player. The button is a play triangle. Checked on 3 Dec 2026: the frame plays the video.
+   - Dailymotion: no player. Checked on 3 Dec 2026: the frame shows "Forbidden".
+   - X (`x.com`, `twitter.com`) has no player. The X embed frame (`platform.twitter.com`) shows the post, but it does not play the video of the post. A play button in the frame opens the post on X. Checked on 3 Dec 2026 with one post that has a video. A post link on X gives the title link only, as in 5.2 item 2. The app does not allow a script from X, so the X widget script cannot run.
+   - The player is closed when the card first appears. The button has the logo of the service, with no text. Its tooltip and its accessible name are "Play video". When the player is open, the same button has the tooltip and name "Hide video" and closes it. The button has `aria-expanded`.
+   - The player stays open while the list shows the same view: the same search, filters, date, sort, page and page size. A background reload of the list also keeps it open. A new search, filter, page or page size closes every player.
+   - Any redraw of the list makes the frame again, so an open video starts again at the beginning. This happens for example after Edit on another card, a save, or a bulk job. The app does not keep the frame across redraws.
+   - The player comes after the note (6a), at the end of the body of the card.
+   - The app sends no request to the video service until the user clicks the "Play video" button. The server allows the frame origins of the services in the content security policy (`frame-src`, from `FRAME_ORIGINS` in `video.js`): `youtube-nocookie.com` and `player.vimeo.com`.
+   - The frame has the title "Video: <title>". It has a 16:9 shape, at most 560 px wide.
+   - The state is not saved. A page load closes every player.
+   - The title link (2) does not change. A click on it still opens the link in a new tab, and it counts the visit.
 7. Action area (**Proposed**: all cards have it):
    - "Edit" button (5.4). Shown on every card.
    - "Suggest folder and tags" button (5.4). Shown for "New" cards and for cards with "No folder or tags" only.
@@ -424,14 +447,14 @@ The editor is a dashed blue box under the card, in place of the action area. It 
 | # | Element | Count | Rules |
 |---|---|---|---|
 | 0 | Suggestion note | 0 or 1 | Only after "Suggest folder and tags" (5.4). It stays while the editor is open. |
-| 1 | Folder label and select | 1 select | Label "Folder". The select lists every folder (including Unsorted) and one last option "+ Create a new folder...". The current folder is selected (or the suggested folder). A value is always selected. |
-| 2 | New folder row (only after the last option is chosen) | 1 row | Input "New folder name", button "Create folder", button "Cancel". Same rules as 4.12. Error text: "Create folder failed: " plus the reason. A new folder is selected after it is created. |
+| 1 | Folder row | 1 text and 1 button, or 1 text box | Label "Folder". The row shows the name of the current folder (or the suggested folder), and the button "Change folder". The folder box opens only after "Change folder". Then the box has a "Cancel" button, and the text "Pick a folder from the list. Cancel keeps the current folder." Cancel closes the box and keeps the folder. A click on "Change folder" selects the text of the box, so the first typed letter replaces it, and the list of folders opens. The list shows each folder that matches the text, ignoring letter case, with its count on the same line, for example "Mac & Apple (12)". The list has no line between the folders. The list shows every folder (including Unsorted) when the box opens with no text. A click or Enter on a folder selects it, and the box closes. Escape with typed text cancels the text. Escape with no typed text closes the box. The arrow keys move through the list. When no folder has the text, the last option is "Create as a new folder: <text>". Choosing it opens the new folder row (item 2) with the text, and the box stays open. A value is always selected. A box that is left with typed text and no choice shows the chosen folder again. |
+| 2 | New folder row (only after "Create as a new folder" is chosen) | 1 row | Input "New folder name", filled with the typed text, button "Create folder", button "Cancel". Same rules as 4.12. Error text: "Create folder failed: " plus the reason. A new folder is selected after it is created. |
 | 2a | Note box | 1 text area | Label "Note". Free text with line breaks, 3 rows, at most 10,000 characters. Placeholder "Your note for this bookmark". It starts with the note of the bookmark. Enter adds a line break. It does not save. An empty box removes the note. |
 | 3 | Tag row | 1 row | Label "Tags". Shows the tag chips, or "none" when there are no tags. |
 | 4 | Tag chip | 0 to 20 | Tag text and a remove button. The remove button's accessible name is "Remove tag <tag>". |
-| 5 | Add tag input | 1 input | Label "Add tag". Placeholder "Add tag, press Enter". Enter adds the tag. Focus stays in the input after Enter. Suggestions from the tag list in 4.7. |
-| 6 | Save button | 1 | Label "Save". Disabled while the save runs. |
-| 7 | Discard button | 1 | Label "Discard". Closes the editor and drops all changes. If changes exist, **Proposed:** a confirm step. |
+| 5 | Add tag input | 1 input | Label "Add tag". Placeholder "Add tag, press Enter". The text under the input reads "Tab picks an existing tag only. Enter adds the typed text as a tag, also a new one." The list shows the tags that match the text after the last comma, with the count on the same line, for example "Code (32)". The list has no line between the tags. A tag that the bookmark has is not offered. When the text is not a known tag, the list adds the option "Add new tag: <text>". The arrow keys move through the list. Tab picks an existing tag only: the active option. Without an active option, and with typed text, Tab picks the first option of the list (the best match), if it is an existing tag. Tab never creates a tag. Without such a choice, Tab moves on, and the typed text stays in the box. Enter takes the active option. Without an active option, Enter adds the typed text, and a new text makes a new tag. A comma adds the text before it as a tag, and the text after it stays in the box. A tag that fails a rule keeps the text in the box with the error. A Tab on a tag option that fails a rule moves the focus to Save. A new tag is created in Raindrop by the save. Escape closes the list only, and the editor stays open. |
+| 6 | Save button | 1 | Label "Save". Disabled while the save runs. Save, Discard and Archive are in one footer at the end of the editor, with a line above it. They apply to the whole editor, not to the tags. |
+| 7 | Discard button | 1 | Label "Discard". Closes the editor and drops all changes. If changes exist, **Proposed:** a confirm step. The confirm step is a warning box below the footer buttons, with a warning border. |
 | 7a | Archive button | 1 | Label "Archive". Saves the tags in the editor and moves the bookmark to the folder named "Archive". The folder rules are the same as for the bulk "Archive" (5.6). Disabled while the save runs. Status text: "Moved to Archive." Error text: "Create folder Archive failed: " plus the reason. |
 | 8 | Error text | 0 or 1 | Red. Shows "Save failed: " plus the reason, or a suggestion or folder error. |
 | 9 | Warning text | 0 or 1 | Amber. Used only for the tag mismatch case (5.7). |
@@ -439,10 +462,10 @@ The editor is a dashed blue box under the card, in place of the action area. It 
 Validation in the editor:
 - Folder: required. Always one value.
 - Tags, add rule:
-  - The text is trimmed. Empty text is ignored.
+  - The text is trimmed. Empty text is ignored. A comma ends a tag. Each part between commas is one tag, and an empty part is skipped.
   - A tag that already exists in the list, ignoring case, is ignored.
   - A tag over 50 characters is refused: "A tag can have at most 50 characters." (Proposed)
-  - A tag with a comma is refused: "Tags cannot contain commas." (Proposed). The current code keeps the comma; this changes it.
+  - A part that fails a rule stays in the box, and the error text gives the reason. The parts before it are added.
   - A 21st tag is refused: "A bookmark can have at most 20 tags." (Proposed)
 - Tags, remove rule: any tag can be removed. Zero tags is allowed.
 - Note: optional. The box stops at 10,000 characters. The server refuses a longer note: "A note can have at most 10000 characters."
@@ -600,7 +623,7 @@ Discard result: the editor closes. The card returns to its earlier state.
 - Right arrow: goes to the next page. Left arrow: goes to the previous page. Nothing happens on a disabled button.
 - After a page change by keyboard, focus moves to the first row of the new page.
 - Ctrl+A (Cmd+A on macOS): selects every row on the page. Press again to clear them. It has the same effect as "Select all on this page" (section 5.6).
-- Escape: closes the create folder box (4.12), the editor when nothing changed (5.5), and the filter sheet (9).
+- Escape: closes an open list of the folder box or the tag box (5.5), the create folder box (4.12), the editor when nothing changed (5.5), and the filter sheet (9).
 - ?: opens the keyboard help dialog. The left sidebar has the button "Keyboard shortcuts (?)" for the same dialog. The dialog lists these shortcuts. Escape or "Close" closes it.
 
 ### 6.2 Synced text (built in PR #96)
@@ -628,7 +651,7 @@ These rules apply in addition to the screen rules. The screens must show the err
 
 | Endpoint | Method | Input | Rule | Error text shown |
 |---|---|---|---|---|
-| /api/bookmarks | GET | q, tags, collection, sort, visited, status, needs, preset, from, to, tz, page, pageSize | Adds **page** (default 1) and **pageSize** (25, 50 or 100; default 50). `from` and `to` are local dates. `tz` is the user's IANA zone. With `status=dupes`, the answer also has `groups` (each with `section`, `key`, `ids`, `note` and `why`) and has no pages: `results` holds all the bookmarks of the groups. Each result has `note`: the full note of the bookmark, as plain text. Each result has `dupes` (other bookmarks with the same definite key), `maybe_dupes` (other bookmarks with the same possible key only), `url_key` (the definite key), `loose_key` (the possible key), `dupe_note` (the kind of link, for example "YouTube video"), `maybe_why` (the reason for a possible match) and `period` (the narrowest date preset that has the bookmark: `today`, `last7`, `last30` or `older`). Returns `total`, `matched`, `page`, `pageSize`, `pages`, and `presets` (the date counts with all filters except the date). With `status=needs`, `needs` (`both`, `folder` or `tags`) narrows the list (section 4.5), and the answer also has `needsCounts` (`any`, `both`, `folder`, `tags`: the count of each kind with all the other filters, the date too). | Count line shows the error text. |
+| /api/bookmarks | GET | q, tags, collection, sort, visited, status, needs, preset, from, to, tz, page, pageSize | Adds **page** (default 1) and **pageSize** (25, 50 or 100; default 50). `from` and `to` are local dates. `tz` is the user's IANA zone. With `status=dupes`, the answer also has `groups` (each with `section`, `key`, `ids`, `note` and `why`) and has no pages: `results` holds all the bookmarks of the groups. Each result has `note`: the full note of the bookmark, as plain text. Each result has `player` (the video player of the link: `service`, `id` and the frame address `src`, or null; section 5.2 6b). Each result has `dupes` (other bookmarks with the same definite key), `maybe_dupes` (other bookmarks with the same possible key only), `url_key` (the definite key), `loose_key` (the possible key), `dupe_note` (the kind of link, for example "YouTube video"), `maybe_why` (the reason for a possible match) and `period` (the narrowest date preset that has the bookmark: `today`, `last7`, `last30` or `older`). Returns `total`, `matched`, `page`, `pageSize`, `pages`, and `presets` (the date counts with all filters except the date). With `status=needs`, `needs` (`both`, `folder` or `tags`) narrows the list (section 4.5), and the answer also has `needsCounts` (`any`, `both`, `folder`, `tags`: the count of each kind with all the other filters, the date too). With search text, a status other than `dupes` and the embeddings on, the answer also has `semantic` (`on`, or `failed` when the embeddings endpoint gave no answer) and `direct` (the count of the direct hits in `matched`). With `semantic: on`, each result has `match` (`words` or `meaning`) and `score` (the cosine similarity, or null for a bookmark with no vector), section 4.3. | Count line shows the error text. |
 | /api/me | GET | none | Gives the user, the connection, `lastChecked`, and, when the stored copy is on, `syncedAt` (ISO time of the last full sync, or `null`) and `syncError` (text of the last failure, or `null`). With the copy off, the two fields are not in the answer. | The footer shows no synced text (section 6.2). |
 | /api/meta | GET | tz | Preset counts use the user's day boundaries from `tz`. | Count line shows "Load failed: ...". |
 | /api/pull | POST | none | First call saves a baseline. | Status line shows the server text. |
@@ -672,7 +695,7 @@ Other server limits:
 15. **Return after Admintools logout.** The Admintools sign-out page has no return address. The user cannot go back to the app from that page. Ask the Admintools owner if a return address can be added. Until then, the page stays as it is.
 16. **Effect on other tools.** Option 2 ends the person's sessions in every Admintools tool on every device. Confirm that this effect is acceptable for the product, and that the help text under option 2 is clear.
 17. **Keyboard help.** Section 6.1 lists the shortcuts. The sidebar button and the ? key open the list. Confirm if the footer also shows a short help line (Proposed: no).
-18. **Batch suggestion cost.** A batch of 1,000 bookmarks makes 100 model requests. The endpoint allows 10 requests a minute, so the job takes about 11 minutes. Confirm that this is acceptable, and that the review step is required before any save.
+18. **Batch suggestion cost.** A batch of 1,000 bookmarks makes 100 model requests. With 1 s between requests, the job takes at least 2 minutes; the answer time of the model adds to this. With the default model, the cost is less than USD 0.10. Confirm that this is acceptable, and that the review step is required before any save.
 19. **Single suggestion prompt.** The "Suggest folder and tags" button on one card still uses the first prompt. Stage 1 changes only the batch suggestion. Confirm if the card button should move to the v2 format, with the same review rules.
 20. **Synced text.** Resolved (PR #96, 2026-11-10). The owner confirmed the copy in section 6.2: "Synced <age>", "Not synced yet" and "The last sync failed. The data can be old." The app keeps "Last checked" and the new text side by side, and the error text of the server stays hidden. The page was not checked in a real browser yet. That check is part of the production check with one test user.
 
@@ -693,7 +716,7 @@ Other server limits:
 **Phone list**
 - One column. Cards use the full width, with a 16 px side gutter.
 - Action buttons ("Edit", "Suggest folder and tags") go on their own row under the card.
-- The editor takes the full width. Its fields stack. The folder select and the tag input are full width.
+- The editor takes the full width. Its fields stack. The folder row and the tag input are full width. The action buttons (Save, Discard, Archive) form a footer at the end of the editor.
 - Tag chips wrap.
 - The title and the link text wrap. No sideways scroll for long links.
 

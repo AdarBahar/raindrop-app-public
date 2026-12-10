@@ -56,7 +56,7 @@ test('each bookmark link says it opens in a new tab, and each tag button has a n
 test('focus moves into the editor when it opens, and back out when it closes; Escape closes', () => {
   assert.match(js, /function focusEditor\(id\)/);
   assert.match(js, /function returnFocus\(id\)/);
-  assert.match(js, /focusEditor\(id\);\n  \} else if \(act === 'usefolder'\)/);
+  assert.match(js, /function editAct\(btn, id\) \{[^}]*focusEditor\(id\);\n\}/);
   assert.match(js, /e\.key === 'Escape'/);
   assert.match(js, /if \(e\.key === 'Escape'\) \{ closeNewFolderBox\(\)/);
 });
@@ -67,4 +67,8 @@ test('the suggest step announces that it is working', () => {
 
 test('Escape does nothing while an editor is busy, so a running save can still show its result', () => {
   assert.match(js, /if \(editing\[id\]\.busy\) return;/);
+});
+
+test('the date tabs wrap in a narrow main area, so the page has no sideways scroll at tablet width', () => {
+  assert.match(css, /\n\.seg \{[^}]*flex-wrap: wrap;/);
 });

@@ -7,8 +7,8 @@ import { pageScript, pageScriptFiles } from './helpers/frontend.js';
 // The browser scripts. rules.js defines tagProblem(). The page script (core.js ... app.js) is checked as text.
 const rulesSource = readFileSync(new URL('../../frontend/rules.js', import.meta.url), 'utf8');
 const sandbox = {};
-vm.runInNewContext(`${rulesSource}\nthis.tagProblem = tagProblem;`, sandbox);
-const { tagProblem } = sandbox;
+vm.runInNewContext(`${rulesSource}\nthis.tagProblem = tagProblem; this.hasTag = hasTag; this.addTag = addTag;`, sandbox);
+const { tagProblem, hasTag, addTag } = sandbox;
 const app = pageScript();
 const html = readFileSync(new URL('../../frontend/index.html', import.meta.url), 'utf8');
 
@@ -29,7 +29,8 @@ test('the tag length, the commas and the count follow the server limits', () => 
 
 test('every card has an Edit button, and Edit opens the editor with the current folder and tags', () => {
   assert.match(app, /data-act="edit" data-id="\$\{b\.id\}" \$\{pending \? 'disabled' : ''\}>Edit<\/button>/);
-  assert.match(app, /act === 'edit'\) \{[\s\S]*?editing\[id\] = \{folderId: String\(item\.collection_id\), tags: \[\.\.\.item\.tags\], \.\.\.noteStart\(item\)\};/);
+  assert.match(app, /const editorStart = item => \(\{folderId: String\(item\.collection_id\), tags: \[\.\.\.item\.tags\], \.\.\.noteStart\(item\)\}\);/);
+  assert.match(app, /function editAct\(btn, id\) \{[\s\S]*?editing\[id\] = editorStart\(lastResults\.find\(x => x\.id === id\)\);/);
 });
 
 test('the suggest button stays on new cards and on cards with no folder or tags only', () => {
@@ -59,7 +60,8 @@ test('a second suggestion for the same bookmark is ignored, and a redrawn card k
 
 test('the editor has an Archive button: a save with the folder Archive, created on first use', () => {
   assert.match(app, /data-act="archive" data-id="\$\{b\.id\}" \$\{ed\.busy \? 'disabled' : ''\}[^>]*>Archive<\/button>/);
-  assert.match(app, /\} else if \(act === 'save' \|\| act === 'archive'\) \{/);
+  assert.match(app, /\['save', saveAct\],\n\s*\['archive', saveAct\],/);
+  assert.match(app, /async function saveAct\(btn, id, act\) \{/);
   // The editor keeps its own folder, so a failed Archive does not change a later Save.
   assert.match(app, /folderId = \(await ensureArchive\(\)\)\.id;/);
   assert.doesNotMatch(app, /ed\.folderId = String\(folder\.id\)/);
@@ -85,5 +87,16 @@ test('a save sends the note only when the user changed it', () => {
   // The editor compares with the note that it started with. A list refresh while the editor is open
   // changes the bookmark, and it must not make an untouched note box look changed.
   assert.match(app, /const noteStart = item => \(\{text: noteOf\(item\), noteBase: noteOf\(item\)\}\);/);
-  assert.equal((app.match(/\.\.\.noteStart\(/g) || []).length, 3);
+  // The two places that start an editor: editorStart (Edit, and a failed suggestion) and the answer of the model.
+  assert.equal((app.match(/\.\.\.noteStart\(/g) || []).length, 2);
+});
+
+test('hasTag and addTag ignore letter case, and addTag adds a tag one time, at the end', () => {
+  assert.equal(hasTag(['Design', 'web'], 'design'), true);
+  assert.equal(hasTag(['Design'], 'desig'), false);
+  const tags = ['Design'];
+  addTag(tags, 'DESIGN');
+  assert.deepEqual([...tags], ['Design']);
+  addTag(tags, 'web');
+  assert.deepEqual([...tags], ['Design', 'web']);
 });

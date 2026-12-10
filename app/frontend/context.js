@@ -1,5 +1,5 @@
-// The page script, part 8 of 9: The "My context" view: the profile of the user.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the "My context" view: the profile of the user.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // ---- "My context" (docs/ui-elements.md, section 11; docs/profile-plan.md) ----
 // The user keeps projects, interests and one text about the user. The server holds the rules and the limits.
@@ -107,12 +107,17 @@ function openPfForm(id) {
   $('pfTagNote').hidden = Boolean(me?.connected);
   $('pfErr').textContent = '';
   $('pfReuse').hidden = true;
-  for (const f of ['pfName', 'pfDesc', 'pfTag']) $(f).setAttribute('aria-invalid', 'false');
+  clearPfInvalid();
   pfShowState();
   $('pfForm').hidden = false;
   $('pfAdd').hidden = true;
   $('pfAdd').setAttribute('aria-expanded', 'true');
   $('pfName').focus();
+}
+
+// Mark the three boxes of the form as valid.
+function clearPfInvalid() {
+  for (const f of ['pfName', 'pfDesc', 'pfTag']) $(f).setAttribute('aria-invalid', 'false');
 }
 
 // Close the form. The focus goes to the "Edit" button of the entry, or to "+ Add an entry".
@@ -134,7 +139,7 @@ async function savePfEntry(reuse = false) {
   if (reuse) body.reuseTag = true;
   // The page checks the two empty boxes, so the focus can go to the box. The server checks everything again.
   $('pfErr').textContent = ''; $('pfReuse').hidden = true;
-  for (const f of ['pfName', 'pfDesc', 'pfTag']) $(f).setAttribute('aria-invalid', 'false');
+  clearPfInvalid();
   const empty = !body.name.trim() ? 'pfName' : !body.description.trim() ? 'pfDesc' : '';
   if (empty) {
     $(empty).setAttribute('aria-invalid', 'true');

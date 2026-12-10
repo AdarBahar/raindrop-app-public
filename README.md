@@ -12,7 +12,7 @@ The screenshot is from the app in use. The bookmarks and the account in it are s
 
 ## Key features
 
-- **Search, filter and sort.** Search the title, the excerpt, the note, the link, the tags and the folder name. Filter by folder, tag, time and status. Sort by date, title, folder or number of visits.
+- **Search, filter and sort.** Search the title, the excerpt, the note, the link, the tags and the folder name. Filter by folder, tag, time and status. Sort by date, title, folder or number of visits. With an embeddings token (`embed_token`), a text search also finds bookmarks that are near the search text in meaning. Each result shows if it is an exact match or a related bookmark, with the level of the relation.
 - **AI suggestions for folders and tags.** Ask a language model for a folder and tags, for one bookmark or for a selection. Each suggestion comes with a reason. You review it before anything is saved.
 - **Notes.** Add free text to a bookmark in the editor. The note is the note of the bookmark in Raindrop, so the Raindrop apps show the same text. The card shows it as plain text with its line breaks.
 - **Bulk actions.** Move, tag, remove tags or archive many bookmarks in one action, with progress and cancel.
@@ -34,6 +34,25 @@ There are three parts, and they do not have the same status.
 
 An import of projects from GitHub is planned. It is not built.
 
+### Models
+
+The app uses two kinds of model. By default, both go through [OpenRouter](https://openrouter.ai) with one key, `embed_token`.
+
+| Action | Default model | Setting | Why this model |
+|--------|---------------|---------|----------------|
+| Suggestion for one bookmark (the editor) | `qwen/qwen4-35b-a3b` | `llm_model` | The cheapest model that gives usable JSON for this task. It is the next version of the model that the prompt was tuned for. |
+| Batch suggestion (up to 10 bookmarks in one request) | `qwen/qwen4-35b-a3b` | `llm_model_batch` | The same task with more bookmarks. A stronger model costs 5 to 30 times more and gave no reason to pay for it. |
+| Search by meaning (embeddings) | `baai/bge-m3` | `embed_model` | Multilingual (Hebrew and English). The search limits were measured for this model. A different model makes all stored vectors unusable. |
+
+- **Cost.** On 2026-12-09, `qwen/qwen4-35b-a3b` cost USD 0.024 for each million input tokens and USD 0.144 for each million output tokens. One bookmark uses about 1,300 to 2,900 input tokens and 130 to 170 output tokens, which is less than USD 0.0001.
+- **Reasoning.** The request turns off the reasoning step of the model. Reasoning costs output tokens, and the reply must be short JSON.
+- **Pacing.** The app keeps 1 second between two model requests for all users together. A 429 answer adds a pause of 15 seconds.
+- **Reply shapes.** The prompt asks for a JSON array. For one bookmark, the model sometimes sends one object, an object in a Markdown code block, or the entry under its bookmark ID as a key. The app reads these shapes. A batch reply that is not an array is refused and retried.
+- **Measurement.** `app/backend/scripts/suggest-eval.mjs` compares the answers with a private labelled set. On 2026-12-10, with 96 bookmarks, the suggestions put 92 bookmarks in the labelled folder, and no request failed without "My context". The context tags still miss their targets (precision 88% of 90%, recall 46% of 50%).
+- **Another endpoint.** Set `API_Endpoint` and `token` to use any OpenAI-compatible chat endpoint. That endpoint never gets `embed_token`.
+
+Until 2026-12-09, the suggestions used Hetzner inference (`Qwen/Qwen3.6-35B-A3B-FP8`, 10 requests a minute). That service stopped accepting the key, and the app moved to OpenRouter.
+
 ## How it works
 
 1. **Connect.** Approve the app in Raindrop (OAuth). The app stores the tokens encrypted.
@@ -51,7 +70,7 @@ The app looks for new bookmarks when the page loads, and on request. During a se
 - Node.js 22.13 or later. Tests pass on Node 22.23 and Node 26.
 - PostgreSQL 17. Create the database `raindrop` with two roles: `raindrop_admin` (owns the database) and `raindrop_app` (the runtime role).
 - A Raindrop app. Create it in the App Management Console. Note the Client ID and the Client Secret. Add the redirect URL (the default is `http://127.0.0.1:8100/oauth/callback`).
-- An OpenAI-compatible endpoint, for the suggestions. This is optional. Without it, the other functions work.
+- An OpenRouter key (`embed_token`), for the suggestions and the search by meaning. This is optional. Without it, the other functions work. See "Models".
 - A sign-in header. The app has no sign-in page of its own (see below).
 
 ### Setup
@@ -75,14 +94,17 @@ The app does not create tables when it starts. The runtime role has no rights to
 | `RAINDROP_CLIENT_ID` | Client ID of the Raindrop app. |
 | `RAINDROP_CLIENT_SECRET` | Client Secret of the Raindrop app. |
 | `RAINDROP_REDIRECT_URI` | Optional. The redirect URL. It must match the URL in the Raindrop app. |
-| `API_Endpoint` | Optional. The base URL of the OpenAI-compatible endpoint, with its version path, for example `https://<host>/v1`. The app adds `/chat/completions`. |
-| `token` | Optional. The token for the endpoint. |
-| `llm_model` | Optional. The model name. |
+| `API_Endpoint` | Optional. The base URL of the OpenAI-compatible chat endpoint for the folder and tag suggestions, with its version path. The default is `https://openrouter.ai/api/v1`. The app adds `/chat/completions`. |
+| `token` | Optional. The token for the chat endpoint. Without it, the app uses `embed_token` when the chat endpoint is the embeddings endpoint. A different endpoint never gets `embed_token`. |
+| `llm_model` | Optional. The model for the suggestion of one bookmark. The default is `qwen/qwen4-35b-a3b`. |
+| `llm_model_batch` | Optional. The model for a batch suggestion (up to 10 bookmarks in one request). The default is `llm_model`, then `qwen/qwen4-35b-a3b`. |
+| `embed_token` | Optional. The token for the embeddings endpoint. Without it, the embeddings are off. With it, the app sends the text of all bookmarks of each connected user to the endpoint and stores one vector for each bookmark. Each text search then also sends the search text. See "Data and security". |
+| `embed_endpoint` | Optional. The base URL of the OpenAI-compatible embeddings endpoint. The default is `https://openrouter.ai/api/v1`. The app adds `/embeddings`. |
+| `embed_model` | Optional. The embeddings model. The default is `baai/bge-m3`. |
 | `PORT` | Optional. The port. The default is 8100. |
 | `DATABASE_URL` | PostgreSQL connection string of the runtime role `raindrop_app`. |
 | `DATABASE_ADMIN_URL` | PostgreSQL connection string of the admin role `raindrop_admin`. Used by `npm run migrate` only. |
-| `DATA_DIR` | Optional. The folder for the encryption key. The default is `app/backend/data`. |
-| `DATA_KEY_FILE` | Optional. The file with the encryption key. |
+| `DATA_KEY_FILE` | Optional. The file with the encryption key. The default is `app/backend/data/.key`. |
 | `RAINDROP_ENV_FILE` | Optional. Another env file to read. |
 | `BOOKMARK_STORE` | Optional. `on` or `off`. The default is `off`. With `on`, the app reads a copy of the bookmarks from PostgreSQL, and a full sync fills it. See `docs/bookmark-store-plan.md`. Do not turn it on in production before decision D6 is resolved. |
 
@@ -92,7 +114,7 @@ The app does not create tables when it starts. The runtime role has no rights to
 - **Frontend:** plain HTML, CSS and JavaScript. The backend serves the files. The page makes no request to another site.
 - **Database:** PostgreSQL, with one role for migrations and one role for the app.
 - **Raindrop.io:** the REST API, with OAuth for each user.
-- **Suggestions:** an OpenAI-compatible chat endpoint. You select the endpoint and the model.
+- **Models:** OpenRouter by default, for the suggestions (chat) and the search by meaning (embeddings). You can select another OpenAI-compatible endpoint and other models. See "Models".
 
 The app runs as one process behind a reverse proxy. The modules and the rules of the data are in [docs/architecture.md](docs/architecture.md).
 
@@ -103,8 +125,10 @@ The app runs as one process behind a reverse proxy. The modules and the rules of
 - The Raindrop tokens are stored encrypted (AES-256-GCM). The key is in a file with mode 600, apart from the database. Keep a backup of this file, separate from the database.
 - The database holds the settings, the visits, the "New" labels, "My context", and a log of saved changes. The log keeps bookmark titles for 90 days. For a save that changes a note, it also keeps the note before and after the change.
 - A copy of the bookmarks in PostgreSQL is built, behind the flag `BOOKMARK_STORE`. The flag is off by default. Without it, the bookmarks are in memory for 5 minutes. See [docs/bookmark-store-plan.md](docs/bookmark-store-plan.md) before you turn it on.
-- A suggestion request sends bookmark data, and the active "My context" entries, to the model endpoint that you configure.
-- "Disconnect Raindrop" removes the tokens and the stored copy, and keeps "My context". "Delete my data" removes all the rows of the user.
+- A suggestion request sends bookmark data, and the active "My context" entries, to the chat endpoint (by default OpenRouter, which sends it on to the provider of the model).
+- With `embed_token`, an index job sends the title, excerpt, note, tags, folder name and domain of each bookmark of each connected user to the embeddings endpoint. No user action starts it: it runs after the list loads. The database keeps one vector for each bookmark. Tell the users before you set the token.
+- With `embed_token`, each text search sends the search text of the user to the embeddings endpoint. If the endpoint fails, the search uses the words only.
+- "Disconnect Raindrop" removes the tokens, the stored copy and the vectors, and keeps "My context". "Delete my data" removes all the rows of the user.
 - The app trusts the sign-in header. It listens on `127.0.0.1` only, and the gateway must remove any `X-Admintools-*` header that a client sends.
 
 These are the main rules, not the full list. The full list is in [docs/architecture.md](docs/architecture.md).

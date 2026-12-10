@@ -33,7 +33,7 @@ export async function runSuggest(svc, userId, job, ids, ask) {
     if (items.length === 0) continue;
     const batch = items.map((item) => promptItem(item, c));
     try {
-      const found = await ask(batch, folders, vocab, { who: userId, profile });
+      const found = await ask(batch, folders, vocab, { who: userId, profile, model: config.llm.batchModel });
       for (const item of items) addSuggestion(job, item, found.get(item._id), c, options);
     } catch (err) {
       for (const item of items) fail(job, item, err.message);

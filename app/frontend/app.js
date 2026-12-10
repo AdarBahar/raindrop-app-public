@@ -1,5 +1,5 @@
-// The page script, part 9 of 9: The synced text, the checks for new bookmarks, logout, delete my data, the phone filter sheet and the start-up.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the synced text, the checks for new bookmarks, logout, delete my data, the phone filter sheet and the start-up.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // ---- Synced text (docs/ui-elements.md, section 6.2) ----
 // The footer shows how old the stored copy is. Only the stored copy has it: without the field, nothing shows.
@@ -187,7 +187,7 @@ async function showLoadProgress() {
         $('loadbar').firstElementChild.style.width = p.total ? `${Math.round(100 * p.loaded / p.total)}%` : '0';
       }
     } catch (e) { /* the server may be busy, try again */ }
-    await new Promise(r => setTimeout(r, 300));
+    await sleep(300);
   }
   $('loadbar').hidden = true;
 }

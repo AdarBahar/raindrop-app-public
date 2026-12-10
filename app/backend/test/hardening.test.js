@@ -75,6 +75,44 @@ describe('model reply', () => {
   test('a reply that is not a JSON array is a reply error, so the caller retries', () => {
     assert.throws(() => parseRepliesV2('sorry, no', [7], ['AI'], []), ReplyError);
   });
+
+  // qwen/qwen4-35b-a3b sends one object, not an array, for about one request in five with one bookmark.
+  // The tag lists inside the object have "[" and "]", so a search for the array alone read a broken part.
+  test('a reply with one object and no array is read as an array of one', () => {
+    const reply = '{"id":7,"folder":{"action":"existing","name":"AI"},"tags":{"existing":["hebrew"],"new":["ml"]},"context":[],"status":"ready","reason":"r"}';
+    const map = parseRepliesV2(reply, [7], ['AI'], ['hebrew']);
+    assert.equal(map.get(7).folder.name, 'AI');
+    assert.deepEqual(map.get(7).existingTags, ['hebrew']);
+    assert.deepEqual(map.get(7).newTags, ['ml']);
+  });
+
+  test('a reply with one object in a Markdown code block is read too', () => {
+    const reply = '```json\n{\n  "id": 7,\n  "folder": {"action": "existing", "name": "AI"},\n  "tags": {"existing": [], "new": ["ml"]},\n  "status": "ready",\n  "reason": "r"\n}\n```';
+    assert.equal(parseRepliesV2(reply, [7], ['AI'], []).get(7).folder.name, 'AI');
+  });
+
+  test('a one-object reply for a bookmark that was not sent gives no entry', () => {
+    const reply = '{"id": 8, "folder": {"action": "existing", "name": "AI"}, "tags": {"existing": [], "new": []}, "status": "ready", "reason": "r"}';
+    assert.equal(parseRepliesV2(reply, [7], ['AI'], []).size, 0);
+  });
+
+  // qwen/qwen4-35b-a3b sometimes puts the entry in an object keyed by the bookmark ID (seen 2026-12-10).
+  test('a reply with the entry under its bookmark ID as the key is read', () => {
+    const reply = '{"7":{"id":7,"folder":{"action":"existing","name":"AI"},"tags":{"existing":[],"new":["ml"]},"context":[],"status":"ready","reason":"r"}}';
+    const map = parseRepliesV2(reply, [7], ['AI'], []);
+    assert.equal(map.get(7).folder.name, 'AI');
+    assert.deepEqual(map.get(7).newTags, ['ml']);
+  });
+
+  test('a key that is not the ID of its entry is not read as a keyed entry', () => {
+    const reply = '{"8":{"id":7,"folder":{"action":"existing","name":"AI"},"tags":{"existing":[],"new":[]},"status":"ready","reason":"r"}}';
+    assert.equal(parseRepliesV2(reply, [7], ['AI'], []).size, 0);
+  });
+
+  test('a reply with one object for a request of two bookmarks is a reply error, so the caller retries', () => {
+    const reply = '{"id": 7, "folder": {"action": "existing", "name": "AI"}, "tags": {"existing": [], "new": []}, "status": "ready", "reason": "r"}';
+    assert.throws(() => parseRepliesV2(reply, [7, 8], ['AI'], []), ReplyError);
+  });
 });
 
 describe('token key', () => {

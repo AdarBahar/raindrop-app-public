@@ -1,5 +1,5 @@
-// The page script, part 5 of 9: The review of a batch suggestion, and the AI marks on the rows.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the review of a batch suggestion, and the AI marks on the rows.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // The review of a batch suggestion is in the drawer (section 5.6). Each card is one bookmark. A card can be
 // applied, edited or cleared on its own. "Apply all" applies the cards that have a folder and are ready, or that
@@ -43,7 +43,7 @@ function endReview() {
 function reviewTags(c) {
   const out = [];
   for (const t of [...splitTags(c.tags), ...c.newTags, ...(c.profileTags ?? [])]) {
-    if (t && !out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (t) addTag(out, t);
   }
   return out;
 }
@@ -185,7 +185,7 @@ async function applyCards(cards, {create = false} = {}) {
   const done = new Set(cards);
   review.cards = review.cards.filter(c => !done.has(c));
   if (!review.cards.length) endReview(); else { renderReview(); renderAiMarks(); }
-  showJob(started.id);
+  showJob(started.id, {keepSelection: true});
 }
 
 $('reviewList').addEventListener('click', e => {

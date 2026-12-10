@@ -1,8 +1,9 @@
 // The bulk jobs of all users, in memory. A server restart ends them. See src/bulk.js.
 import { randomUUID } from 'node:crypto';
-import { titleOf } from './util.js';
+import { RequestError, titleOf } from './util.js';
 
 const KEEP_MS = 60 * 60 * 1000; // finished jobs stay visible for one hour
+export const MAX_JOBS = 20; // the most jobs kept for one user, so one user cannot fill the shared memory (#75)
 
 // A new running job. `extra` holds the fields of one kind of job.
 export function newJob(userId, action, total, extra) {
@@ -46,11 +47,26 @@ export function jobs(svc) {
   return svc.jobs;
 }
 
+// A job with a running undo stays, so a failed undo can be tried again.
 export function pruneJobs(svc) {
   const now = Date.now();
   for (const [id, job] of jobs(svc)) {
-    if (job.finishedAt && now - job.finishedAt > KEEP_MS) jobs(svc).delete(id);
+    if (job.finishedAt && !job.undoing && now - job.finishedAt > KEEP_MS) jobs(svc).delete(id);
   }
+}
+
+// Keep a new job. A user keeps at most MAX_JOBS jobs: the oldest finished job of that user goes first.
+// A running job and a job with a running undo are never removed. When no job can go, the request is refused.
+export function storeJob(svc, job) {
+  pruneJobs(svc);
+  const own = [...jobs(svc).values()].filter((j) => j.userId === job.userId);
+  const removable = own.filter((j) => j.finishedAt && !j.undoing).sort((a, b) => a.finishedAt - b.finishedAt);
+  const excess = own.length + 1 - MAX_JOBS;
+  if (excess > removable.length) {
+    throw new RequestError(429, 'Too many bulk jobs are running. Wait for one to finish.');
+  }
+  for (const old of removable.slice(0, Math.max(0, excess))) jobs(svc).delete(old.id);
+  jobs(svc).set(job.id, job);
 }
 
 // True while a job is still kept. A job that was deleted (for delete-my-data) must not write logs.

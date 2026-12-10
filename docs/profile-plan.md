@@ -8,7 +8,7 @@ Revision 4 adds the targeted corrections from the third review: the order of the
 
 ## 1. Problem
 
-The suggestion prompt (`V2_SYSTEM` and `buildMessagesV2` in `app/backend/src/llm.js`) gives the model these items only:
+The suggestion prompt (`V2_SYSTEM` and `buildMessagesV2` in `app/backend/src/llm-prompt.js`) gives the model these items only:
 
 - the folder names,
 - the known tags,
@@ -58,7 +58,7 @@ Not in scope for version 1 (see section 11): folder descriptions, a preferred fo
 - The user owns the profile. The app never writes an entry without an action of the user. An import makes drafts, and the user accepts each draft.
 - Every query on the new table is scoped by `user_id`. A request never selects an entry by its ID alone.
 - `deleteUserData` removes the rows of the new table. A disconnect from Raindrop keeps the profile, because the profile holds no Raindrop data.
-- The profile routes work when Raindrop is not connected. They are placed before the connection check in `server.js`.
+- The profile routes work when Raindrop is not connected. They are placed before the connection check in `api-routes.js`.
 - The migration only adds.
 - Profile writes run in the queue turn of the user. The code in a turn does not call `serialize` or `syncNow`.
 - A suggest job reads the profile one time, when the job starts. This snapshot is the only source for the reply check and for the entry names in the review.

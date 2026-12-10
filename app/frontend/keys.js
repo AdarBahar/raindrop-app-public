@@ -1,5 +1,5 @@
-// The page script, part 7 of 9: The keyboard shortcuts and the keyboard help.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the keyboard shortcuts and the keyboard help.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // ---- Keyboard shortcuts (section 6.1) ----
 // Shortcuts stop while a text box, a select or a dialog has focus. Those keep their own keys.

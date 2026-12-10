@@ -40,12 +40,11 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .skip { position: absolute; left: 8px; top: 8px; padding: 8px 12px; background: var(--accent); color: var(--accent-fg); border-radius: 4px; z-index: 50; transform: translateY(-200%); }
 .skip:focus { transform: none; }
-.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* Controls */
-.btn { min-height: 32px; padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.btn { min-height: 32px; padding: 5px 12px; border: 1px solid var(--line-strong); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: .6; cursor: default; }
 .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
@@ -73,41 +72,37 @@ input::placeholder { color: var(--muted); }
 .gate-box .btn { justify-self: start; }
 
 /* App frame */
-.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
-aside { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 18px; padding: 18px 12px 18px 16px; overflow-y: auto; }
-.brand { display: flex; align-items: baseline; gap: 8px; }
+.app { display: grid; height: 100%; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow-y: auto; }
+.brand { display: flex; gap: 8px; }
 .brand-name { font-size: 18px; font-weight: 600; }
-.brand-sub { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .08em; }
 .account { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
 .who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who small { color: var(--muted); display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-aside h2 { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+aside h2 { font-size: 11px; }
 .nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
-.nav-item { width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; color: var(--fg); }
+.nav-item { display: grid; gap: 8px; align-items: center; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; color: var(--fg); }
 .nav-item:hover { background: var(--surface-2); }
-.nav-item.on { background: var(--sel); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
-.nav-item .n { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nav-item .n { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .nav-item .ic { color: var(--muted); font-size: 13px; text-align: center; }
 .nav-item.on .ic { color: var(--accent); }
 .nav-item.fold .name { color: hsl(var(--h) 70% var(--fold-l)); }
 .nav-item .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .new-folder { display: grid; gap: 6px; margin-top: 6px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 6px; }
 
-main { min-width: 0; overflow-y: auto; padding: 18px 24px 0; display: flex; flex-direction: column; gap: 12px; }
+main { min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .top { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .search-field { flex: 1 1 320px; position: relative; }
-.search-field input { width: 100%; padding-left: 34px; font-size: 15px; min-height: 40px; }
-.search-field .glass { position: absolute; left: 11px; bottom: 11px; color: var(--muted); pointer-events: none; }
-.counter { position: absolute; right: 10px; bottom: 11px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.search-field input { width: 100%; padding-left: 34px; font-size: 15px; }
+.search-field .glass { position: absolute; color: var(--muted); pointer-events: none; }
+.counter { position: absolute; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .toolbar { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 .toolbar #tags { width: 200px; }
-.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
-.seg button { min-height: 32px; padding: 4px 10px; border: 0; background: transparent; cursor: pointer; border-right: 1px solid var(--line); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.seg button { min-height: 32px; background: transparent; cursor: pointer; border-right: 1px solid var(--line); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
 .seg button:last-child { border-right: 0; }
 .seg button .n { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.seg button.on { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .seg button.on .n { color: inherit; }
-.seg button.on::before { content: "✓ "; }
 /* The switch of "Unsorted or no tags". It wraps on a narrow screen, so the page does not scroll sideways. */
 .needs-switch { flex-wrap: wrap; margin: 4px 0 8px; }
 .dates { display: flex; gap: 8px; align-items: end; }
@@ -127,38 +122,48 @@ main { min-width: 0; overflow-y: auto; padding: 18px 24px 0; display: flex; flex
 .list-head .status-link { font-size: 13px; }
 
 /* Bookmark rows */
-#list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.row { position: relative; display: grid; grid-template-columns: 24px 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+#list { list-style: none; margin: 0; padding: 0; }
+.row { position: relative; display: grid; align-items: start; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
-.row:hover, .row:focus-within { background: var(--surface-2); }
 .row.selected { background: var(--sel); }
 .row .chk { margin: 11px 0 0; width: 16px; height: 16px; opacity: 0; }
 .row:hover .chk, .row.selected .chk, .row .chk:focus-visible, .row:focus-within .chk { opacity: 1; }
-.tile { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; font-family: var(--mono); font-weight: 500; font-size: 18px; color: #fff; background: hsl(var(--h) var(--tile-s) var(--tile-l)); }
+.tile { display: grid; place-items: center; font-family: var(--mono); font-weight: 500; color: #fff; }
 .body { min-width: 0; display: grid; gap: 3px; }
 .title-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.rownum { font-family: var(--mono); font-size: 13px; min-width: 3ch; text-align: right; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.rownum { font-family: var(--mono); min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .title { font-weight: 600; text-decoration: none; color: var(--fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 a.title:hover { color: var(--accent); }
-.badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+.badge { white-space: nowrap; }
 .badge.new { color: var(--new); }
 .badge.needs { color: var(--warn); }
 .badge.dupe { color: var(--danger); }
 .badge.maybe { color: var(--warn); }
+.badge.direct { color: var(--muted); }
+.badge.meaning { color: var(--ai); }
+/* The level of a related bookmark: a closely related one is the strongest. The text has the level too. */
+.badge.meaning.related { opacity: .8; }
+.badge.meaning.loosely { opacity: .6; }
 .btn .pull-new { margin-left: 6px; } /* the quick check label on "Check for new bookmarks" (4.8) */
 .dupe-link { font-size: 12px; overflow-wrap: anywhere; }
 .dupe-section h2 { font-size: 15px; padding: 16px 12px 6px; }
 .dupe-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .dupe-group span { flex: 1 1 240px; }
 .dupe-group .dupe-hint { flex: 0 1 auto; font-size: 12px; }
-.meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.meta .d { font-family: var(--mono); font-size: 11.5px; }
-.excerpt { font-size: 13px; color: var(--muted); }
+.meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.excerpt { color: var(--muted); }
 /* The note of the user: plain text that keeps its line breaks. The card shows at most 6 lines. The editor shows all of it. */
 .note { font-size: 13px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--line-strong); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
 .note .lbl { display: block; }
-.chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 240px; padding-top: 2px; }
+/* The video player of a card (docs/ui-elements.md, 5.2 6b). It is closed until the user clicks "Play video". */
+.player-row { margin-top: 6px; }
+.icon-btn { padding: 2px 6px; }
+.yt-icon { width: 22px; height: 16px; color: #ff0000; }
+.play-icon { width: 18px; height: 18px; }
+.player { margin-top: 6px; width: 100%; max-width: 560px; aspect-ratio: 16 / 9; }
+.player iframe { width: 100%; height: 100%; border: 0; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; padding-top: 2px; }
 .chip { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; color: var(--fg); min-height: 24px; display: inline-flex; align-items: center; gap: 4px; }
 .chip:hover, .chip.on { border-color: var(--accent); color: var(--accent); }
 .chip .x { border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: 13px; line-height: 1; min-width: 24px; min-height: 22px; }
@@ -172,6 +177,19 @@ a.title:hover { color: var(--accent); }
 .ed-note { display: grid; gap: 4px; font-size: 12px; }
 .ed-note .btn { margin-left: 6px; }
 .ed-ptag { display: inline-flex; gap: 6px; align-items: center; }
+/* The folder box and the tag box of the editor: a text box with a list of options below it. */
+.combo { position: relative; }
+.editor .combo input { min-width: 220px; }
+.combo-list { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; max-width: min(360px, calc(100vw - 32px)); max-height: 260px; overflow-x: hidden; overflow-y: auto; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.combo-list[hidden] { display: none; }
+.combo-opt { padding: 4px 10px; font-size: 13px; overflow-wrap: anywhere; cursor: pointer; color: var(--fg); }
+.combo-opt:hover, .combo-opt.on { background: var(--sel); color: var(--accent); }
+.combo-opt .muted { font-size: 12px; }
+/* The folder as text, and the short hints under the boxes of the editor. */
+.folder-now { font-size: 14px; font-weight: 600; }
+.field-hint { font-size: 12px; color: var(--muted); }
+/* Save, Discard and Archive apply to the whole editor. They sit in a footer, with a line above it. */
+.ed-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 6px; background: var(--surface-2); }
 .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
 
@@ -179,7 +197,7 @@ footer { margin-top: auto; display: flex; gap: 18px; flex-wrap: wrap; padding: 1
 footer a { color: var(--accent); }
 
 /* Bulk bar and progress panel */
-.bulk { position: sticky; bottom: 0; z-index: 20; margin-left: 248px; padding: 10px 24px; background: var(--surface); border-top: 1px solid var(--accent); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bulk { position: sticky; bottom: 0; z-index: 20; padding: 10px 24px; background: var(--surface); border-top: 1px solid var(--accent); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bulk strong { font-family: var(--mono); }
 .bulk .acts { display: contents; }
 .bulk.running .acts, .bulk.running #bulkClear, .bulk.running #bulkActions { display: none; }
@@ -205,11 +223,10 @@ dialog .help { font-size: 12px; color: var(--muted); margin: -2px 0 4px 12px; }
 /* Tablet and phone */
 .phone-only { display: none; }
 #sheetClose { display: none; }
-@media (max-width: 899px) { .app { grid-template-columns: 200px minmax(0, 1fr); } .bulk { margin-left: 200px; } }
 @media (max-width: 599px) {
   .app { display: block; height: auto; }
   html, body { height: auto; }
-  main { overflow: visible; padding: 16px 16px 0; }
+  main { overflow: visible; }
   .phone-only { display: inline-flex; }
   aside { display: none; }
   body.filters-open aside { display: flex; position: fixed; inset: 0; z-index: 40; padding: 18px 16px; }
@@ -223,15 +240,15 @@ dialog .help { font-size: 12px; color: var(--muted); margin: -2px 0 4px 12px; }
   footer { flex-direction: column; gap: 6px; }
   .folder-row .lbl { flex: 0 0 auto; align-self: center; }
   .folder-row .chip { flex: 0 0 auto; min-height: 44px; padding: 0 14px; }
-  .row { grid-template-columns: 24px 40px minmax(0, 1fr); }
   .row .chk { opacity: 1; width: 20px; height: 20px; }
-  .chips { grid-column: 3; justify-content: flex-start; max-width: none; }
+  .chips { grid-column: 3; justify-content: flex-start; }
   .actions, .editor { grid-column: 1 / 4; }
   .actions { opacity: 1; }
   .btn, .chip, .seg button, select, input { min-height: 44px; }
+  .combo-opt { min-height: 44px; display: flex; align-items: center; }
   .btn.sm { min-height: 44px; }
   .chip .x { min-width: 44px; min-height: 44px; }
-  .bulk { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 10px 16px; max-height: 80vh; overflow-y: auto; }
+  .bulk { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; max-height: 80vh; overflow-y: auto; }
   .bulk .acts { display: none; }
   body.bulk-open .bulk .acts { display: flex; flex-direction: column; flex-basis: 100%; gap: 8px; }
 }
@@ -301,7 +318,7 @@ a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 footer { max-width: 1040px; }
 
-/* Wide screens: the bulk bar is a drawer to the right of the list (section 5.6). app.js sets its place. */
+/* Wide screens: the bulk bar is a drawer to the right of the list (section 5.6). bulk-drawer.js sets its place. */
 @media (min-width: 1100px) {
   main > *, footer { max-width: min(1040px, 100% - 288px); }
   .bulk { position: fixed; z-index: 20; bottom: auto; margin: 0; width: 240px; max-height: calc(100vh - 16px); overflow-y: auto;
@@ -376,6 +393,7 @@ footer { max-width: 1040px; }
   main { padding: 16px 16px 0; }
   .bulk { margin: 0; }
   .row { grid-template-columns: 24px 6px minmax(0, 1fr); }
+  .chips { max-width: none; }
   .row .actions { position: static; padding: 0; background: none; grid-column: 1 / 4; }
   .row:hover .chips:has(+ .actions) { visibility: visible; }
 }
@@ -400,6 +418,9 @@ dialog h4 { font-size: 13px; margin: 0; font-weight: 600; }
 .pf-list .pf-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .pf-list .pf-desc { grid-column: 1 / -1; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .pf-list .confirm { grid-column: 1 / -1; }
+/* The discard prompt of the editor: a clear warning box below the buttons. */
+.editor .confirm { margin-top: 4px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--surface-2); color: var(--warn); font-size: 14px; font-weight: 600; }
+.editor .confirm .btn { font-weight: 600; }
 .pf-form { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; }
 .pf-form .help { margin: 0; }
 .pf-check { display: flex; gap: 6px; align-items: baseline; font-size: 13px; }

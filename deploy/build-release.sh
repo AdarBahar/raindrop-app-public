@@ -27,7 +27,7 @@ R=$WORK/release
 mkdir -p "$R/app/backend" "$R/app/frontend" "$OUT"
 cp -R "$here/app/backend/src" "$here/app/backend/migrations" "$R/app/backend/"
 cp "$here/app/backend/package.json" "$here/app/backend/package-lock.json" "$R/app/backend/"
-cp "$here/app/frontend/index.html" "$here/app/frontend/core.js" "$here/app/frontend/filters.js" "$here/app/frontend/list.js" "$here/app/frontend/bulk.js" "$here/app/frontend/review.js" "$here/app/frontend/bulk-drawer.js" "$here/app/frontend/keys.js" "$here/app/frontend/context.js" "$here/app/frontend/app.js" "$here/app/frontend/datetime.js" "$here/app/frontend/rules.js" "$here/app/frontend/styles.css" "$R/app/frontend/"
+cp "$here/app/frontend/index.html" "$here/app/frontend/core.js" "$here/app/frontend/filters.js" "$here/app/frontend/list.js" "$here/app/frontend/dupes-view.js" "$here/app/frontend/editor.js" "$here/app/frontend/bulk.js" "$here/app/frontend/review.js" "$here/app/frontend/bulk-drawer.js" "$here/app/frontend/keys.js" "$here/app/frontend/context.js" "$here/app/frontend/app.js" "$here/app/frontend/datetime.js" "$here/app/frontend/rules.js" "$here/app/frontend/styles.css" "$R/app/frontend/"
 cp -R "$here/app/frontend/fonts" "$R/app/frontend/"
 cp "$here/deploy/ecosystem.config.cjs" "$R/ecosystem.config.cjs"
 # The release id, read by the server for /api/me.

@@ -1,5 +1,5 @@
-// The page script, part 4 of 9: The selection, the bulk panel, and the bulk jobs and their progress.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: the selection, the bulk panel, and the bulk jobs and their progress.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // ---- Selection and bulk actions (section 5.6) ----
 function clearSelection() {
@@ -8,24 +8,37 @@ function clearSelection() {
   lastSel = null;
 }
 
-function selectionCount() { return allMatching ? pageInfo.matched : selected.size; }
+// "All matching" is all the direct hits. A hit by meaning is selected only row by row.
+function selectionCount() { return allMatching ? pageInfo.direct : selected.size; }
 
-// True when a bookmark is part of the selection. With "all matching", every bookmark on every page is.
-function isSelected(id) { return allMatching || selected.has(id); }
+// True when a bookmark is part of the selection. With "all matching", every word match on every page is.
+// A hit by meaning (section 4.3) is not: the bulk action of "all matching" does not have it.
+function isSelected(id) { return selectionHas(id, selected, allMatching, relatedIds); }
+
+// A related bookmark that was ticked before is not in the action of "all matching", so its tick goes away.
+// The start of a Shift+click range goes away too when it is a related bookmark.
+function forgetRelatedTicks() {
+  relatedIds.forEach(id => selected.delete(id));
+  if (relatedIds.has(lastSel)) lastSel = null;
+}
 
 function renderSelection() {
-  const onPage = lastResults.filter(b => isSelected(b.id)).length;
+  // The checkbox above the list is for the direct hits of the page. A hit by meaning is selected only row by row.
+  const words = wordRows(lastResults);
+  const onPage = words.filter(b => isSelected(b.id)).length;
   const all = $('selectAll');
-  all.checked = lastResults.length > 0 && onPage === lastResults.length;
-  all.indeterminate = onPage > 0 && onPage < lastResults.length;
+  all.checked = words.length > 0 && onPage === words.length;
+  all.indeterminate = onPage > 0 && onPage < words.length;
   const n = selectionCount();
   let info = '';
   if (n) {
     info = `${n} selected`;
-    if (all.checked && !allMatching && pageInfo.matched > selected.size) {
-      info += pageInfo.matched > 1000
+    if (all.checked && !allMatching && pageInfo.direct > wordTicks(selected, relatedIds)) {
+      // With hits by meaning in the list, the text says that the action has the direct hits only.
+      const what = pageInfo.direct < pageInfo.matched ? exactMatches(pageInfo.direct) : `${pageInfo.direct} matching bookmarks`;
+      info += pageInfo.direct > 1000
         ? ' · Only the first 1,000 can be selected. Narrow the filters.'
-        : ` · <button type="button" class="status-link" data-select-matching>Select all ${pageInfo.matched} matching bookmarks</button>`;
+        : ` · <button type="button" class="status-link" data-select-matching>Select all ${what}</button>`;
     }
     info += ' · <button type="button" class="status-link" data-clear-sel>Clear selection</button>';
   }
@@ -35,7 +48,11 @@ function renderSelection() {
     const on = isSelected(Number(r.dataset.id));
     r.classList.toggle('selected', on);
     const box = r.querySelector('[data-sel]');
-    if (box) box.checked = on;
+    if (!box) return;
+    box.checked = on;
+    // With "all matching", the action uses the filters, so a related bookmark cannot be added to it.
+    box.disabled = allMatching && relatedIds.has(Number(r.dataset.id));
+    box.title = box.disabled ? 'A related bookmark is not part of "all exact matches". Clear the selection to select it.' : '';
   });
   const shown = shownJob();
   const running = Boolean(shown);
@@ -53,9 +70,17 @@ function renderSelection() {
   $('bulkCount').textContent = running ? bulkLabel(shown.action)
     : peekRow ? `Bookmark ${peekRow.querySelector('.rownum')?.textContent ?? ''}` : `${n} selected`;
   $('bulkEdit').hidden = editTarget() === null;
-  if (n === 0) { $('bulkPanel').hidden = true; $('bulkPanel').innerHTML = ''; closeBulkSheet(); }
+  if (n === 0) { closeBulkPanel(); closeBulkSheet(); }
   else if (!$('bulkPanel').hidden) refreshBulkPanel(n);
   queuePlaceBulk();
+}
+
+// Close the bulk panel and empty it.
+function closeBulkPanel() { $('bulkPanel').hidden = true; $('bulkPanel').innerHTML = ''; }
+
+// The bookmarks of a bulk request: the filter with "all matching", or else the selected bookmarks.
+function setBulkTarget(body) {
+  if (allMatching) body.filter = Object.fromEntries(filterParams()); else body.ids = [...selected.keys()];
 }
 
 // An open bulk panel follows the selection: the count on Apply, the question, and the tag list for removal.
@@ -81,8 +106,9 @@ function bulkLabel(action) {
 
 $('selectAll').addEventListener('change', e => {
   // Unticking after "all matching" keeps the rows that were ticked one by one on the other pages.
-  if (e.target.checked) lastResults.forEach(b => selected.set(b.id, b.tags));
-  else { lastResults.forEach(b => selected.delete(b.id)); allMatching = false; }
+  const words = wordRows(lastResults);
+  if (e.target.checked) words.forEach(b => selected.set(b.id, b.tags));
+  else { words.forEach(b => selected.delete(b.id)); allMatching = false; }
   renderSelection();
 });
 $('list').addEventListener('click', e => {
@@ -94,11 +120,11 @@ $('list').addEventListener('click', e => {
   const c = lastResults.findIndex(b => b.id === id);
   if (a >= 0 && c >= 0) {
     const [lo, hi] = [Math.min(a, c), Math.max(a, c)];
-    for (let i = lo; i <= hi; i++) selected.set(lastResults[i].id, lastResults[i].tags);
+    rangeRows(lastResults, lo, hi, allMatching, relatedIds).forEach(b => selected.set(b.id, b.tags));
   } else if (box.checked) selected.set(id, lastResults[c]?.tags ?? []);
   else {
     // Unticking one row after "all matching" keeps the rest of this page ticked.
-    if (allMatching) lastResults.forEach(b => selected.set(b.id, b.tags));
+    if (allMatching) tickWordRows(selected, lastResults, id);
     selected.delete(id); allMatching = false;
   }
   lastSel = id;
@@ -107,7 +133,7 @@ $('list').addEventListener('click', e => {
 document.addEventListener('click', e => {
   // "Select all N matching" counts the list on the page. While a list with other filters loads, or after its
   // load failed, the count is not that of the filters, so the click does nothing.
-  if (e.target.closest('[data-select-matching]') && filterParams().toString() === listFilter) { allMatching = true; renderSelection(); }
+  if (e.target.closest('[data-select-matching]') && filterParams().toString() === listFilter) { allMatching = true; forgetRelatedTicks(); renderSelection(); }
   if (e.target.closest('[data-clear-sel]') || e.target.id === 'bulkClear') { clearSelection(); renderSelection(); }
 });
 
@@ -117,18 +143,20 @@ function bulkPanel(action) {
   const n = selectionCount();
   const p = $('bulkPanel'); p.hidden = false; p.dataset.action = action;
   const apply = `<button class="btn sm${n > 100 ? '' : ' primary'}" id="bulkGo">Apply to ${plural(n, 'bookmark')}</button><button class="btn sm" id="bulkCancelPanel">Cancel</button>`;
+  // The end of each panel: the question, Apply and Cancel, and the error line.
+  const tail = `<strong id="bulkQ" role="status"></strong>${apply}<span class="err" id="bulkErr" role="alert"></span>`;
   if (action === 'move') {
     p.innerHTML = `<div class="field"><label for="bulkFolder">Move to folder</label><select id="bulkFolder">${metaFolders.map(f => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join('')}<option value="__new__">+ Create a new folder...</option></select></div>
       <div class="field" id="bulkNewFolder" hidden><label for="bulkNewFolderName">New folder name</label>
         <div class="line"><input id="bulkNewFolderName" placeholder="New folder name" maxlength="100"><button class="btn sm" id="bulkCreateFolder">Create folder</button></div></div>
-      <strong id="bulkQ" role="status"></strong>${apply}<span class="err" id="bulkErr" role="alert"></span>`;
+      ${tail}`;
   } else if (action === 'archive') {
     // Archive is a move to the folder named "Archive" (see archiveFolder). The app creates it on first use.
     p.innerHTML = `<span class="lbl">Archive</span>
-      <strong id="bulkQ" role="status"></strong>${apply}<span class="err" id="bulkErr" role="alert"></span>`;
+      ${tail}`;
   } else if (action === 'addTags') {
     p.innerHTML = `<div class="field"><label for="bulkTags">Add tags</label><input id="bulkTags" placeholder="Tags (comma separated)" list="taglist" autocomplete="off"></div>
-      <strong id="bulkQ" role="status"></strong>${apply}<span class="err" id="bulkErr" role="alert"></span>`;
+      ${tail}`;
   } else {
     // The tags on the selected bookmarks, on every page, with counts. With "all matching", the tag list of the account.
     const counts = new Map();
@@ -136,7 +164,7 @@ function bulkPanel(action) {
     else for (const tags of selected.values()) for (const t of tags) counts.set(t, (counts.get(t) || 0) + 1);
     const picks = [...counts].sort((a, b) => b[1] - a[1]);
     p.innerHTML = `<div class="field"><span class="lbl">Remove tags</span><div class="picks">${picks.length ? picks.map(([t, c]) => `<label><input type="checkbox" value="${esc(t)}"> ${esc(t)} (${c})</label>`).join('') : '<span class="lbl">The selected bookmarks have no tags.</span>'}</div></div>
-      <strong id="bulkQ" role="status"></strong>${apply}<span class="err" id="bulkErr" role="alert"></span>`;
+      ${tail}`;
     if (!picks.length) $('bulkGo').disabled = true;
   }
   bulkQuestion();
@@ -172,7 +200,7 @@ function bulkQuestion() {
 async function bulkApply() {
   const action = $('bulkPanel').dataset.action;
   const body = {action};
-  if (allMatching) body.filter = Object.fromEntries(filterParams()); else body.ids = [...selected.keys()];
+  setBulkTarget(body);
   if (action === 'move') {
     const v = $('bulkFolder').value;
     if (v === '__new__') { $('bulkErr').textContent = 'Error: Create the folder first, or choose an existing folder.'; return; }
@@ -192,7 +220,7 @@ async function bulkApply() {
     if (!go.isConnected || $('bulkPanel').hidden || $('bulkPanel').dataset.action !== 'archive') return;
     // The selection can change during the wait too. The move uses the selection of now.
     delete body.ids; delete body.filter;
-    if (allMatching) body.filter = Object.fromEntries(filterParams()); else body.ids = [...selected.keys()];
+    setBulkTarget(body);
   } else if (action === 'addTags') {
     const tags = bulkTagsTyped();
     if (!tags.length) { $('bulkErr').textContent = 'Error: Add at least one tag.'; return; }
@@ -214,14 +242,14 @@ async function bulkApply() {
     return;
   }
   clearSelection();
-  $('bulkPanel').hidden = true; $('bulkPanel').innerHTML = '';
+  closeBulkPanel();
   showJob(started.id);
 }
 
 // Suggest a folder and tags for the selected bookmarks. Nothing is saved until the user applies them.
 async function startSuggest() {
   const body = {action: 'suggest'};
-  if (allMatching) body.filter = Object.fromEntries(filterParams()); else body.ids = [...selected.keys()];
+  setBulkTarget(body);
   let started;
   try {
     started = track(await postJson('/api/bulk', body));
@@ -245,17 +273,16 @@ function shownJob() {
   return last;
 }
 
-// Show the progress panel, then follow the job until it ends.
-function showJob(id) {
-  clearSelection();
+// Show the progress panel, then follow the job until it ends. A job of the selection clears the selection.
+// An apply from the review keeps it: the user may have selected other rows while the review was open.
+function showJob(id, {keepSelection = false} = {}) {
+  if (!keepSelection) clearSelection();
   $('status').textContent = '';
   renderProgress();
   renderSelection();
   $('jobCancel').focus();
   pollJob(id);
 }
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The job runs on the server. The browser asks for its state until it ends. A job the server has lost
 // is reported as failed. A server that does not answer is retried, then the page says so.

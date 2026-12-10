@@ -378,4 +378,32 @@ describe('one app, several users', { skip: SKIP_REASON }, () => {
     assert.equal(me.json.raindrop, null);
     assert.equal(await store.getTokens(EMAIL('bob')), null);
   });
+  // Review round 1 of PR #155: with the index on, a new connection starts with no vectors of the old
+  // connection, also without the stored copy.
+  test('a new connection deletes the embedding vectors of the old connection', async () => {
+    const { config } = await import('../src/config.js');
+    assert.equal(config.bookmarkStore, false);
+    const saved = config.embed.token;
+    const vector = Float32Array.from([1, 2]);
+    try {
+      for (const on of [false, true]) {
+        svc.indexEmbeddings = on;
+        config.embed.token = 'dummy';
+        await store.saveEmbeddings(EMAIL('bob'), 'model-a', [{ id: 201, hash: 'h', vector }]);
+        await store.saveEmbeddings(EMAIL('alice'), 'model-a', [{ id: 101, hash: 'h', vector }]);
+        await connect('bob', 'code-bob');
+        assert.equal((await store.embeddingKeys(EMAIL('bob'))).size, on ? 0 : 1);
+        assert.equal((await store.embeddingKeys(EMAIL('alice'))).size, 1);
+      }
+      // Review round 3 of PR #155: a load records the connection generation that it ran under.
+      svc.indexEmbeddings = false;
+      assert.equal((await call('GET', '/api/bookmarks', { user: 'bob' })).status, 200);
+      assert.equal(svc.cache.get(EMAIL('bob')).gen, svc.generations.get(EMAIL('bob')));
+      assert.equal(typeof svc.cache.get(EMAIL('bob')).gen, 'number');
+    } finally {
+      svc.indexEmbeddings = false;
+      config.embed.token = saved;
+      await store.deleteEmbeddings(EMAIL('alice'), [101]);
+    }
+  });
 });

@@ -1,5 +1,5 @@
-// The page script, part 6 of 9: Undo, cancel and the failure list of a job, the bulk action delegates, the phone action sheet, the drawer position and the peek.
-// index.html loads the parts in this order: core.js → filters.js → list.js → bulk.js → review.js → bulk-drawer.js → keys.js → context.js → app.js. The parts share one global scope.
+// The page script: undo, cancel and the failure list of a job, the bulk action delegates, the phone action sheet, the drawer position and the peek.
+// index.html loads the parts of the page script in order (see its <script> tags). The parts share one global scope.
 
 // Start the undo of a finished bulk action. The undo runs as a job, and the progress panel shows it.
 async function undoJob(id) {
@@ -30,7 +30,7 @@ document.addEventListener('click', e => {
   if (t.closest('[data-bulk="suggest"]')) startSuggest();
   else if (t.closest('[data-bulk]')) { bulkPanel(t.closest('[data-bulk]').dataset.bulk); document.querySelector('#bulkPanel select, #bulkPanel input')?.focus(); }
   else if (t.id === 'bulkGo') bulkApply();
-  else if (t.id === 'bulkCancelPanel') { $('bulkPanel').hidden = true; $('bulkPanel').innerHTML = ''; document.querySelector('[data-bulk="move"]').focus(); }
+  else if (t.id === 'bulkCancelPanel') { closeBulkPanel(); document.querySelector('[data-bulk="move"]').focus(); }
   else if (t.id === 'bulkCreateFolder') bulkCreateFolder();
   else if (t.id === 'undoJob') undoJob(t.dataset.job);
   else if (t.id === 'showFail') {
@@ -156,12 +156,13 @@ $('list').addEventListener('mouseleave', () => { if (peekId !== null || peekTime
 $('bulk').addEventListener('mouseenter', () => clearTimeout(peekTimer));
 $('bulk').addEventListener('mouseleave', () => { if (peekId !== null) peekLater(null, PEEK_CLOSE_MS); });
 // "Edit" in the drawer is for one bookmark on this page: the peeked one, or the one selected bookmark.
-// It opens the editor of that row, as the Edit button of the row does.
+// It opens the editor of that row, as the Edit button of the row does. While the row waits for its suggestion,
+// the row ignores Edit (see editAct), so the drawer does not offer it.
 function editTarget() {
-  if (peekId !== null && peekRowEl()) return peekId;
+  if (peekId !== null && peekRowEl()) return suggesting.has(peekId) ? null : peekId;
   if (allMatching || selected.size !== 1 || shownJob()) return null;
   const id = selected.keys().next().value;
-  return document.querySelector(`#list .row[data-id="${id}"]`) && !editing[id] ? id : null;
+  return document.querySelector(`#list .row[data-id="${id}"]`) && !editing[id] && !suggesting.has(id) ? id : null;
 }
 $('bulkEdit').onclick = () => {
   const id = editTarget();

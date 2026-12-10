@@ -80,7 +80,7 @@ test('a bookmark listed twice refuses the whole reply, so the caller can retry',
 });
 
 test('the v2 prompt tells the model to use the URL when the title is only a file name', () => {
-  const src = readFileSync(new URL('../src/llm.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/llm-prompt.js', import.meta.url), 'utf8');
   assert.match(src, /If the title is empty or is only a file name[^\n]*use the URL's domain and path to determine the topic\./);
 });
 

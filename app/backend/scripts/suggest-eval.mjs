@@ -5,7 +5,7 @@
 //   node scripts/suggest-eval.mjs <set.json> [--score] [--only older|v2|profile]
 //
 // The script sends each bookmark of the set to the model endpoint of the app (the .env values), two times.
-// The endpoint allows 10 requests each minute, so 60 bookmarks take about 13 minutes.
+// The app keeps 1 s between requests (config.llm.minIntervalMs), so the answer time of the model sets the total time.
 // The answers go to <set>.results.json. With --score, the script asks nothing and reads that file again,
 // for example after a label changed. With --only, it asks one path again and keeps the saved answers of the other.
 //
